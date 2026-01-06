@@ -1,7 +1,24 @@
+"""
+文件模块蓝图初始化
+
+此模块定义了文件上传/下载功能的 Flask Blueprint，包括：
+- Blueprint 创建和配置
+- 路由注册
+- 模板和静态文件目录设置
+
+Blueprint 名称: file
+URL 前缀: /file
+模板目录: templates/
+静态文件目录: static/
+"""
+
 from flask import Blueprint
 
-# 创建一个名为 file 的 Blueprint，绑定前缀 /file，使用本模块下的 templates/ 目录作为模板文件夹。
-# 用于注册文件模块的路由和视图逻辑，并指定该模块所用的模板目录。
+# 创建文件模块的 Blueprint
+# - 名称: "file"，用于 url_for() 引用
+# - URL 前缀: "/file"，所有路由以 /file 开头
+# - 模板文件夹: "templates"，相对于此模块
+# - 静态文件夹: "static"，相对于此模块
 file_bp = Blueprint(
     "file",
     __name__,
@@ -10,7 +27,7 @@ file_bp = Blueprint(
     static_folder="static",
 )
 
-# --- Blueprint 说明 ---
+# --- Blueprint 参数详细说明 ---
 
 # 实例: file_bp
 # 定义的 Blueprint 实例，后续用它来注册路由。
@@ -36,6 +53,8 @@ file_bp = Blueprint(
 # 路径是相对于定义这个 Blueprint 的 Python 文件。
 
 # 参数: static_folder="static"
+# 类似 template_folder，但用于静态文件 (CSS, JS, 图片等)。
+# 访问静态文件: url_for("file.static", filename="style.css") -> /file/static/style.css
 
-
-from . import routes  # 导入路由
+# 导入路由模块，注册所有路由
+from . import routes  # noqa: F401

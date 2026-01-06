@@ -1,3 +1,11 @@
+"""
+文件模块工具函数
+
+此模块提供文件处理相关的辅助函数，包括文件类型验证、存在性检查、
+目录管理、文件大小计算等。
+所有函数都基于配置的上传目录进行操作。
+"""
+
 import os
 from app.config import Config
 
@@ -5,78 +13,126 @@ from app.config import Config
 def allowed_file(filename: str) -> bool:
     """检查文件类型是否符合允许的格式。
 
-    步骤说明:
-    1. 检查文件名是否包含点: "." in filename
-    2. 提取文件扩展名，并转换为小写: filename.rsplit(".", 1)[1].lower()
-    3. 检查扩展名是否在允许的文件类型列表中: filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+    通过检查文件扩展名是否在配置的允许扩展名集合中来验证文件类型。
+    此函数用于防止上传不安全或不受支持的文件类型。
 
     Args:
         filename (str): 上传的文件名，例如 "example.jpg"。
 
     Returns:
-        bool: 如果扩展名合法，返回 True；否则返回 False。
+        bool: 如果扩展名合法且在允许列表中，返回 True；否则返回 False。
+
+    Examples:
+        >>> allowed_file("document.pdf")
+        True
+        >>> allowed_file("script.exe")
+        False
     """
-    return (
-        "." in filename
-        and filename.rsplit(".", 1)[1].lower() in Config.ALLOWED_EXTENSIONS
-    )
+    # 检查文件名是否包含扩展名分隔符
+    if "." not in filename:
+        return False
+
+    # 提取并转换为小写的扩展名
+    extension = filename.rsplit(".", 1)[1].lower()
+    # resplit(sep, maxsplit): 从右侧分割字符串，返回分割后的列表
+    # 这里使用 maxsplit=1 只分割一次，获取最后一个扩展名部分
+
+    # 检查扩展名是否在允许列表中
+    return extension in Config.ALLOWED_EXTENSIONS
 
 
 def is_file_exists(filename: str) -> bool:
     """检查上传目录中是否已存在指定文件。
 
-    步骤说明:
-    1. 将文件名与上传目录拼接成完整路径
-    2. 使用 os.path.exists 判断该路径下是否存在文件
+    构造完整的文件路径并检查文件是否存在。
+    用于避免文件覆盖或提供存在性信息。
 
     Args:
         filename (str): 要检查的文件名，例如 "data.pdf"。
 
     Returns:
-        bool: 若文件已存在，返回 True；否则返回 False。
+        bool: 如果文件存在，返回 True；否则返回 False。
+
+    Note:
+        此函数不检查文件是否可读或可写，只检查存在性。
     """
-    file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
-    return os.path.exists(file_path)
+    file_path = os.path.join(
+        Config.UPLOAD_FOLDER, filename
+    )  # os.path.join(path, *paths) 将多个路径组合成一个路径字符串
+    return os.path.exists(file_path)  # os.path.exists(path) 检查指定路径是否存在
 
 
-def ensure_upload_folder_exists():
-    """确保上传文件夹存在，不存在则创建"""
-    os.makedirs(Config.UPLOAD_FOLDER, exist_ok=True)
+def ensure_upload_folder_exists() -> None:
+    """确保上传文件夹存在，如果不存在则创建。
+
+    使用 os.makedirs 的 exist_ok=True 参数安全地创建目录，
+    避免目录已存在时的异常。
+
+    Note:
+        此函数应在应用启动或首次文件操作前调用。
+    """
+    os.makedirs(
+        Config.UPLOAD_FOLDER, exist_ok=True
+    )  # os.makedirs() 用于递归创建目录，exist_ok=True 表示如果目录已存在则不报错
 
 
 def get_file_size(filename: str) -> str:
-    """获取指定文件的大小，并以可读格式返回 (如 KB、MB)。
+    """获取指定文件的大小，并以人类可读的格式返回。
+
+    将字节大小转换为合适的单位（bytes、KB、MB、GB），
+    并保留两位小数精度。
 
     Args:
         filename (str): 要查询的文件名。
 
     Returns:
-        str: 文件大小的字符串表示；如果文件不存在，则返回 "File not found"。
+        str: 文件大小的字符串表示，例如 "1.23 MB"；
+             如果文件不存在，则返回 "文件不存在。"。
+
+    Examples:
+        >>> get_file_size("small.txt")
+        '512 bytes'
+        >>> get_file_size("large.mp4")
+        '45.67 MB'
     """
     file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
 
+    # 检查文件是否存在
     if not os.path.exists(file_path):
-        return "File not found"
+        return "文件不存在。"
 
-    size = os.path.getsize(file_path)
-    if size < 1024:
-        return f"{size} bytes"
-    elif size < 1048576:  # 1024 * 1024
-        return f"{size / 1024:.2f} KB"
-    elif size < 1073741824:  # 1024 * 1024 * 1024
-        return f"{size / 1048576:.2f} MB"
+    # 获取文件大小（字节）
+    size_bytes = os.path.getsize(
+        file_path
+    )  # os.path.getsize(path) 返回指定路径文件的大小，单位为字节
+
+    # 根据大小选择合适的单位
+    if size_bytes < 1024:
+        return f"{size_bytes} bytes"
+    elif size_bytes < 1048576:
+        return f"{size_bytes / 1024:.2f} KB"
+    elif size_bytes < 1073741824:
+        return f"{size_bytes / 1048576:.2f} MB"
     else:
-        return f"{size / 1073741824:.2f} GB"
-
-
-def get_upload_folder() -> str:
-    return os.path.abspath(Config.UPLOAD_FOLDER)
+        return f"{size_bytes / 1073741824:.2f} GB"
 
 
 def get_files() -> list[str]:
-    """返回上传的文件列表，过滤掉隐藏文件。
+    """获取上传目录中的所有非隐藏文件列表。
+
+    扫描上传目录，返回所有不以点（.）开头的文件名。
+    隐藏文件（如系统文件或临时文件）会被过滤掉。
 
     Returns:
-        list[str]: 所有非隐藏文件的文件名列表 (不含以点开头的文件)。
+        list[str]: 非隐藏文件的文件名列表，按目录顺序排列。
+
+    Note:
+        此函数不递归扫描子目录，只处理上传目录的直接内容。
     """
-    return [f for f in os.listdir(Config.UPLOAD_FOLDER) if not f.startswith(".")]
+    # 获取目录内容并过滤隐藏文件
+    files = [f for f in os.listdir(Config.UPLOAD_FOLDER) if not f.startswith(".")]
+    # expression for item in iterable if condition: 生成一个新列表，包含满足条件的元素
+    # os.listdir(path) 返回指定目录中的所有文件和子目录列表
+    # 列表推导式用于过滤掉以点开头的隐藏文件
+
+    return files

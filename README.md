@@ -45,6 +45,7 @@ local-server/
 │   └── templates/  # 公共模板目录
 │
 ├── uploads/
+├── data/
 │
 ├── venv/      # Python 虚拟环境，用于安装 Flask 和其他依赖的包
 ├── LICENSE    # 项目的许可证文件

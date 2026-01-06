@@ -11,6 +11,6 @@ document.addEventListener("DOMContentLoaded", () => {
         },
         { once: true }
       ); // 防止触发多次
-    },2000); // 自动消失时间
+    },6000); // 自动消失时间
   });
 });

@@ -1,3 +1,17 @@
+"""
+文件操作模块
+
+此模块提供文件系统的基本操作功能，包括保存、下载和删除文件。
+所有操作都针对配置的上传目录进行，并返回结构化的结果对象。
+
+主要功能：
+- save_file: 保存上传的文件，避免覆盖现有文件
+- download_file: 提供文件下载服务
+- delete_file: 删除指定的文件
+
+使用数据类 (SaveResult, DeleteResult) 来封装操作结果，便于调用者处理。
+"""
+
 import os
 from dataclasses import dataclass
 from typing import Optional
@@ -9,76 +23,38 @@ from app.config import Config
 
 from .utils import is_file_exists
 
+# ==============================================================================
+# 数据类定义
+# ==============================================================================
 
-# 定义保存结果的数据结构
+
 @dataclass
 class SaveResult:
     """表示文件保存操作的结果。
 
+    用于封装文件保存的成功状态、文件名和可能的错误信息。
+
     Attributes:
-        success (bool): 是否成功保存文件。
+        success (bool): 操作是否成功。
         filename (str): 被尝试保存的文件名。
-        error (Optional[str]): 保存失败时的错误信息；成功时为 None。
+        error (Optional[str]): 失败时的错误信息；成功时为 None。
     """
 
     success: bool
     filename: str
     error: Optional[str] = None
-
-
-def save_file(file: FileStorage) -> SaveResult:
-    """保存上传的文件。
-
-    - 如果文件已存在，则不保存，并返回错误信息。
-    - 如果文件不存在，则保存并返回成功信息。
-
-    Args:
-        file (FileStorage): Flask 接收到的上传文件对象，通常来自 request.files["file"]。
-
-    Returns:
-        SaveResult: 保存结果对象。
-    """
-
-    filename = file.filename
-    # 构造文件保存路径
-    file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
-
-    if is_file_exists(filename):
-        return SaveResult(success=False, error="exists", filename=filename)
-
-    # 将文件保存到指定路径
-    file.save(file_path)
-    return SaveResult(success=True, filename=filename)
-
-
-def download_file(filename: str) -> Response:
-    """提供文件下载。
-
-    Args:
-        filename (str): 要下载的文件名。
-
-    Returns:
-        Response: Flask 的响应对象，包含待下载的文件内容。
-    """
-    file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
-    print(f"正在下载 {file_path}，上传目录为: {Config.UPLOAD_FOLDER}。")
-
-    if not os.path.exists(file_path):
-        # 返回 404 错误页面
-        abort(404, description=f"⚠️ File '{filename}' Not Found.")
-
-    # send_from_directory: 安全地从指定目录中发送文件
-    return send_from_directory(os.path.abspath(Config.UPLOAD_FOLDER), filename)
 
 
 @dataclass
 class DeleteResult:
     """表示文件删除操作的结果。
 
+    用于封装文件删除的成功状态、文件名和可能的错误信息。
+
     Attributes:
-        success (bool): 是否成功删除文件。
+        success (bool): 操作是否成功。
         filename (str): 被尝试删除的文件名。
-        error (Optional[str]): 删除失败时的错误信息，成功时为 None。
+        error (Optional[str]): 失败时的错误信息；成功时为 None。
     """
 
     success: bool
@@ -86,24 +62,121 @@ class DeleteResult:
     error: Optional[str] = None
 
 
+# ==============================================================================
+# 文件操作函数
+# ==============================================================================
+
+
+def save_file(file: FileStorage) -> SaveResult:
+    """保存上传的文件到上传目录。
+
+    执行以下检查：
+    1. 检查文件名是否有效（非空且非 None）
+    2. 检查文件名安全性（防止路径遍历攻击）
+    3. 检查文件是否已存在（避免覆盖）
+    4. 保存文件并处理可能的异常
+
+    Args:
+        file (FileStorage): Flask 接收到的上传文件对象。
+
+    Returns:
+        SaveResult: 保存操作的结果对象。
+
+    Note:
+        使用安全的文件保存方式，避免路径遍历攻击。
+    """
+    filename = file.filename
+
+    # 检查文件名是否有效
+    if not filename or filename.strip() == "":  # strip() 去除字符串两端的空白字符
+        return SaveResult(
+            success=False, error="文件名无效。", filename=filename or ""
+        )
+
+    # 检查文件名安全性，防止路径遍历攻击
+    if ".." in filename or "/" in filename or "\\" in filename:
+        return SaveResult(
+            success=False, error="文件名包含非法字符。", filename=filename
+        )
+
+    # 检查上传目录中是否已存在同名文件
+    if is_file_exists(filename):
+        return SaveResult(
+            success=False,
+            error="文件已存在。",
+            filename=filename,
+        )
+
+    # 尝试保存文件
+    try:
+        file.save(
+            Config.get_upload_path(filename)
+        )  # save(destination): 将上传的文件保存到指定路径
+        return SaveResult(success=True, filename=filename)
+    except Exception as e:
+        return SaveResult(
+            success=False,
+            error=f"保存文件失败：{e}",
+            filename=filename,
+        )
+
+
+def download_file(filename: str) -> Response:
+    """提供指定文件的下载服务。
+
+    检查文件是否存在，如果不存在则返回 404 错误。
+    使用 Flask 的 send_from_directory 安全地发送文件。
+
+    Args:
+        filename (str): 要下载的文件名。
+
+    Returns:
+        Response: 包含文件内容的 Flask 响应对象。
+
+    Raises:
+        HTTPException: 如果文件不存在，抛出 404 错误。
+    """
+    file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
+    print(f"Preparing to download {file_path}. Upload folder: {Config.UPLOAD_FOLDER}.")
+
+    # 检查文件是否存在
+    if not os.path.exists(file_path):  # os.path.exists(path) 检查指定路径是否存在
+        abort(404, description=f"File {filename} Not Found.")
+        # abort(status_code, description): 抛出 HTTP 异常，返回指定状态码和描述信息
+        # abort 会中断当前请求处理流程，直接返回错误响应
+
+    # 发送文件
+    return send_from_directory(os.path.abspath(Config.UPLOAD_FOLDER), filename)
+    # send_from_directory(directory, filename): 从指定目录发送文件
+    # os.path.abspath(path): 获取指定路径的绝对路径
+
+
 def delete_file(filename: str) -> DeleteResult:
     """删除上传目录中的指定文件。
+
+    执行删除操作并处理可能的异常。
+    如果文件不存在，返回相应的错误信息。
 
     Args:
         filename (str): 要删除的文件名。
 
     Returns:
-        DeleteResult: 删除操作的结果，包含成功与否、错误信息和文件名。
-    """
+        DeleteResult: 删除操作的结果对象。
 
-    file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
+    Note:
+        删除操作不可逆，请谨慎使用。
+    """
+    file_path = Config.get_upload_path(filename)
 
     try:
+        # 检查文件是否存在
         if os.path.exists(file_path):
-            os.remove(file_path)
+            os.remove(file_path)  # os.remove(path) 删除指定路径的文件
             return DeleteResult(success=True, filename=filename)
-        return DeleteResult(
-            success=False, filename=filename, error=f"⚠️ File {filename} Not Found."
-        )
+        else:
+            return DeleteResult(
+                success=False, filename=filename, error=f"文件 {filename} 未找到。"
+            )
     except Exception as e:
+        # 捕获并返回异常信息
         return DeleteResult(success=False, filename=filename, error=str(e))

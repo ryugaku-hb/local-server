@@ -30,6 +30,9 @@ function bindFormSubmit(formEl, authorInput) {
     fetch(formEl.action, {
       method: "POST",
       body: formData,
+      headers: {
+        "X-Requested-With": "XMLHttpRequest", // 添加 AJAX 请求标识
+      },
     })
       .then((res) => {
         if (!res.ok) throw new Error("提交失败");

@@ -170,8 +170,7 @@ cython_debug/
 # PyPI configuration file
 .pypirc
 
-/.idea
-/uploads
+cache
+.vscode
 .DS_Store
-.vscode/settings.json
-data/posts.json
+.github

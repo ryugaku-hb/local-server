@@ -1,0 +1,39 @@
+{# 获取当前请求中所有闪现 (flash) 消息，并赋值给变量 messages #}
+{# 使用 get_flashed_messages() 函数获取当前请求中的所有闪现消息 #}
+{% with messages = get_flashed_messages(with_categories=True) %}
+
+{# 判断是否有闪现 (flash) 消息 #}
+{% if messages %}
+
+{# flash-container: 自定义容器类，可用于统一样式或布局 #}
+<div class="flash-container">
+    {# 遍历 messages，每条消息包含类别和内容 #}
+    {# 返回三种类别 "success" "danger" "warning" #}
+    {% for (category, message) in messages %}
+    {# flash-message: 自定义样式类 #}
+    {# 
+    alert: Bootstrap 警告框基础类
+    alert-{{ category }}: 根据类别设置不同颜色样式，如:
+    - alert-success: 成功（绿色）
+    - alert-danger: 错误（红色）
+    - alert-warning: 警告（黄色）
+    alert-dismissible: 可关闭的警告框，右上角显示关闭按钮
+    #}
+    <div class="flash-message alert alert-{{ category }} alert-dismissible" role="alert">
+        {# 显示所有消息，使用无序列表结构 #}
+        {# 遍历 messages 列表中的每条消息，逐项显示 #}
+        {{ message }}
+
+        {# 添加关闭按钮 #}
+        {# btn-close: Bootstrap 关闭按钮样式
+        data-bs-dismiss="alert": 点击关闭按钮时隐藏 alert
+        aria-label="Close": 无障碍属性，告知屏幕阅读器这是关闭按钮
+        #}
+        <button type="button" class="btn-close" aria-label="Close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+</div>
+
+{% endif %}
+
+{% endwith %}
