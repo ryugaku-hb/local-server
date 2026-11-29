@@ -62,10 +62,10 @@ local-server/
 │   ├── static/                     # 公共静态资源（css / js），base.html 统一引入
 │   └── templates/                  # 公共模板（base.html、error.html、flash 消息片段）
 │
-├── cache/                  # 运行时数据（已 ignore，不入版本库）
-│   ├── app.log             # 运行日志（1MB 滚动，保留 3 份）
-│   ├── file/uploads/       # 上传的文件
-│   └── bbs/posts.json      # 帖子数据
+├── data/                   # 运行时数据（已 ignore，不进版本库；备份只需拷它）
+│   ├── uploads/            # 用户上传的文件（不可再生）
+│   ├── bbs/posts.json      # 帖子数据
+│   └── logs/app.log        # 运行日志（可再生，1MB 滚动保留 3 份）
 │
 ├── .github/workflows/      # CI（ruff + pytest）
 ├── tests/                  # pytest 用例，file/ bbs/ config/ 与源码镜像
@@ -85,13 +85,30 @@ local-server/
 | `FLASK_DEBUG`            | `False`              | 调试模式。开启后会暴露 Werkzeug 交互式调试器             |
 | `FLASK_MAX_CONTENT_LENGTH` | `500 * 1024 * 1024` | 单次请求体上限（字节）。设置后同样跳过询问              |
 | `FLASK_SECRET_KEY`       | 随机生成             | 会话密钥。不设置时每次重启都会变，flash 消息与登录态会失效 |
-| `UPLOAD_FOLDER`          | `cache/file/uploads` | 上传文件目录                                             |
-| `BBS_DATA_FILE`          | `cache/bbs/posts.json` | 帖子数据文件                                           |
-| `LOG_FILE`               | `cache/app.log`      | 日志文件。单文件 1 MB，保留 3 份历史                     |
+| `UPLOAD_FOLDER`          | `data/uploads`       | 上传文件目录，默认锚定项目根                             |
+| `BBS_DATA_FILE`          | `data/bbs/posts.json` | 帖子数据文件，默认锚定项目根                            |
+| `LOG_FILE`               | `data/logs/app.log`  | 日志文件。单文件 1 MB，保留 3 份历史                     |
+
+### 数据在哪、怎么备份
+
+所有运行时数据都在项目根的 `data/`：
+
+```text
+data/
+├── uploads/        # 上传的文件（不可再生，最重要）
+├── bbs/posts.json  # 帖子
+└── logs/app.log    # 日志（可再生，删了会自动重建）
+```
+
+备份或换机器，**只拷 `data/` 就够了**；它不进版本库，也不会被 `git clean` 清掉。默认路径锚定在项目根，从任何目录启动都写回同一处；想放到外置盘，用环境变量覆盖 `UPLOAD_FOLDER` / `BBS_DATA_FILE` / `LOG_FILE` 即可。
 
 ### 出错时看哪里
 
-带状态码的错误页（404 / 413 / 500）都会写进 `cache/app.log`，格式是 `时间 级别 模块: 消息`。上传报「超过上限」、页面报「服务器出错了」时，先看这个文件最后几行；文件滚满后会自动存成 `app.log.1`、`app.log.2`。
+带状态码的错误页（404 / 413 / 500）都会写进 `data/logs/app.log`，格式是 `时间 级别 模块: 消息`。上传报「超过上限」、页面报「服务器出错了」时，先看这个文件最后几行；文件滚满后会自动存成 `app.log.1`、`app.log.2`。
+
+### 上传时的同名文件
+
+同名不会覆盖，也不会报错：第一个叫 `报告.pdf`，第二个落盘为 `报告(1).pdf`，第三个 `报告(2).pdf`，提示里会说「N 个同名文件已自动改名」。最多允许同一名字存在 100 份，超过会提示先清理。
 
 ### 局域网共享
 
@@ -123,7 +140,7 @@ python -m pytest           # 跑全部测试
 python -m pytest -k bbs    # 只跑帖子相关的用例
 ```
 
-`tests/` 下的用例通过 `conftest.py` 的夹具把上传目录、帖子数据与日志文件指向临时目录，不会碰到 `cache/` 里的真实数据，可以随时重复运行。
+`tests/` 下的用例通过 `conftest.py` 的夹具把上传目录、帖子数据与日志文件指向临时目录，不会碰到 `data/` 里的真实数据，可以随时重复运行。
 
 `requirements.txt` 是**全量锁定**：除 Flask、Werkzeug 两个直接依赖，也把 Jinja2、MarkupSafe、itsdangerous、click、blinker 的版本一起钉住，换机器不会因为解析出别的版本而出现「我这儿能跑」。升级依赖后请同步回填这几个版本号。
 
