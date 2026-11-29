@@ -63,6 +63,38 @@ body {
   padding: 0.7rem 1rem;
 }
 
+.lan-bar {
+  background-color: #f6f7fb;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.lan-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0.38rem 1rem;
+  font-size: 0.78rem;
+  color: var(--app-muted);
+}
+
+.lan-bar-icon {
+  flex: 0 0 auto;
+  color: #9aa1ad;
+}
+
+.lan-bar-url {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.78rem;
+  color: #374151;
+  background-color: #fff;
+  border: 1px solid var(--app-line);
+  border-radius: 0.35rem;
+  user-select: all;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;

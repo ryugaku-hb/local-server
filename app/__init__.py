@@ -22,6 +22,7 @@ from .bbs import bbs_bp
 from .bbs.repository import PostRepository
 from .config import Config
 from .file import file_bp
+from .lan import lan_base_url
 from .utils import human_size
 
 logger = logging.getLogger(__name__)
@@ -99,6 +100,11 @@ def create_app(config: type[Config]) -> Flask:
     # 注册功能模块的蓝图
     app.register_blueprint(file_bp)  # 文件上传/下载模块
     app.register_blueprint(bbs_bp)  # BBS 公告板模块
+
+    @app.context_processor
+    def inject_lan_url() -> dict[str, str | None]:
+        """给模板提供局域网访问地址；只监听回环时不提供，页面自然不显示。"""
+        return {"lan_url": lan_base_url(app.config.get("HOST", ""), app.config["PORT"])}
 
     @app.context_processor
     def inject_upload_meta() -> dict[str, str | int | list[str] | None]:

@@ -48,6 +48,22 @@
         </div>
     </header>
 
+    {# 局域网可访问时，把入口地址放在顶栏下方：其它设备照着输入即可 #}
+    {% if lan_url %}
+    <div class="lan-bar">
+        <div class="lan-bar-inner">
+            <svg class="lan-bar-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"
+                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <circle cx="12" cy="12" r="2" />
+                <path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4" />
+                <path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
+            </svg>
+            <span>局域网访问</span>
+            <code class="lan-bar-url">{{ lan_url }}</code>
+        </div>
+    </div>
+    {% endif %}
+
     <main class="page container">
         {% block content %}
         {% endblock content %}
