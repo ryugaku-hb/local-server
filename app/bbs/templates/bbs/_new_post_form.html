@@ -1,29 +1,40 @@
-{# 发帖卡片：标题与署名一行、正文一行；桌面端回车发布，Shift+Enter 换行 #}
-<section class="card compose-card">
-    <div class="card-header">
-        <h2>写点什么</h2>
+{# 发帖卡片：默认收起，只留一行标题；展开后露出标题/正文/发布按钮，桌面端回车发布 #}
+<section class="card panel compose-card" id="compose-panel" data-panel="compose" data-open="false">
+    <button type="button" class="panel-toggle" aria-expanded="false" aria-controls="compose-panel-body">
+        <span class="panel-title">写点什么</span>
+        <span class="panel-meta">Enter 发布</span>
+        <span class="panel-chevron" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+            </svg>
+        </span>
+    </button>
+
+    <div class="panel-body" id="compose-panel-body">
+        <div class="panel-inner">
+            <form id="post-form" class="compose" action="{{ url_for('bbs.new_post') }}" method="post">
+
+                <div class="compose-row">
+                    <input type="text" id="title" name="title" placeholder="标题" aria-label="标题" required
+                        maxlength="{{ max_title or 200 }}">
+
+                    <input type="text" id="author" name="author" placeholder="署名（可选）" aria-label="署名"
+                        autocomplete="nickname" maxlength="{{ max_author or 50 }}">
+                </div>
+
+                <textarea id="content" name="content" rows="3" placeholder="说点什么……" aria-label="内容" required
+                    maxlength="{{ max_content or 5000 }}"></textarea>
+
+                <div class="compose-footer">
+                    <span class="muted">Enter 发布，Shift + Enter 换行</span>
+                    <button type="submit" class="compact" id="post-submit">发布</button>
+                </div>
+
+            </form>
+
+            {# 局部发布的结果提示：成功/失败都在这里，不再整页跳转去读 flash #}
+            <p class="card-status" id="compose-status" aria-live="polite" hidden></p>
+        </div>
     </div>
-
-    <form id="post-form" class="compose" action="{{ url_for('bbs.new_post') }}" method="post">
-
-        <div class="compose-row">
-            <input type="text" id="title" name="title" placeholder="标题" aria-label="标题" required autofocus
-                maxlength="{{ max_title or 200 }}">
-
-            <input type="text" id="author" name="author" placeholder="署名（可选）" aria-label="署名"
-                autocomplete="nickname" maxlength="{{ max_author or 50 }}">
-        </div>
-
-        <textarea id="content" name="content" rows="3" placeholder="说点什么……" aria-label="内容" required
-            maxlength="{{ max_content or 5000 }}"></textarea>
-
-        <div class="compose-footer">
-            <span class="muted">Enter 发布，Shift + Enter 换行</span>
-            <button type="submit" class="compact" id="post-submit">发布</button>
-        </div>
-
-    </form>
-
-    {# 局部发布的结果提示：成功/失败都在这里，不再整页跳转去读 flash #}
-    <p class="card-status" id="compose-status" aria-live="polite" hidden></p>
 </section>

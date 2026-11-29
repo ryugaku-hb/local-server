@@ -162,6 +162,8 @@ function submitByFetch(event, formEl, authorInput) {
     })
     .catch(function (error) {
       const text = error.message || "发布失败，请重试";
+      // 面板可能是收起的，先把发帖区展开，否则红字藏在里面看不见
+      if (window.openPanel) window.openPanel("compose");
       showStatus(document.getElementById("compose-status"), "error", text);
       // 校验类失败用黄色，和服务端的 warning 语义对齐
       if (window.showToast) window.showToast("warning", text);

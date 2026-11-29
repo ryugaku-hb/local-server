@@ -171,6 +171,92 @@ body {
   font-weight: 600;
 }
 
+/* ---------- 可折叠面板（上传 / 发帖） ---------- */
+
+/* 收起时整张卡只剩一行标题栏，把首屏空间让给下面的列表；
+   展开用 grid 行高过渡，避免高度突变把下面的内容顶走一大截 */
+.panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.8rem 1.1rem;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transition: background-color 0.15s ease;
+}
+
+.panel-toggle:hover {
+  background-color: var(--app-line-soft);
+}
+
+.panel-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.panel-meta {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--app-muted);
+}
+
+.panel-chevron {
+  display: inline-flex;
+  color: var(--app-muted);
+  transition: transform 0.2s ease;
+}
+
+.panel-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+
+.panel[data-open="true"] .panel-chevron {
+  transform: rotate(180deg);
+}
+
+.panel[data-open="true"] .panel-toggle {
+  border-bottom: 1px solid var(--app-line-soft);
+}
+
+.panel-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.26s ease, opacity 0.2s ease;
+}
+
+.panel[data-open="true"] .panel-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.panel-inner {
+  min-height: 0;
+  padding: 0 1.1rem;
+  overflow: hidden;
+  transition: padding 0.26s ease;
+}
+
+/* 竖向留白只在展开时出现，否则收起后仍会漏出一小条空白 */
+.panel[data-open="true"] .panel-inner {
+  padding-top: 0.95rem;
+  padding-bottom: 1.05rem;
+}
+
 /* ---------- 上传区 ---------- */
 
 /* 虚线投放框：整块可点、可拖，原生 file 控件只做隐藏的触发源 */
