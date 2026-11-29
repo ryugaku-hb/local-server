@@ -17,19 +17,14 @@
     - alert-success: 成功（绿色）
     - alert-danger: 错误（红色）
     - alert-warning: 警告（黄色）
-    alert-dismissible: 可关闭的警告框，右上角显示关闭按钮
     #}
-    <div class="flash-message alert alert-{{ category }} alert-dismissible" role="alert">
+    <div class="flash-message alert alert-{{ category }}" role="alert">
         {# 显示所有消息，使用无序列表结构 #}
         {# 遍历 messages 列表中的每条消息，逐项显示 #}
         {{ message }}
 
-        {# 添加关闭按钮 #}
-        {# btn-close: Bootstrap 关闭按钮样式
-        data-bs-dismiss="alert": 点击关闭按钮时隐藏 alert
-        aria-label="Close": 无障碍属性，告知屏幕阅读器这是关闭按钮
-        #}
-        <button type="button" class="btn-close" aria-label="Close" data-bs-dismiss="alert"></button>
+        {# 关闭按钮：由静态脚本处理，不依赖 Bootstrap 的 dismiss 插件 #}
+        <button type="button" class="flash-close" aria-label="关闭提示">×</button>
     </div>
     {% endfor %}
 </div>
