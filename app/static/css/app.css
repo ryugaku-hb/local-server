@@ -525,10 +525,16 @@ button.selected-remove:focus {
   text-align: right;
 }
 
-/* 这一列表头只有「操作」两个字，别再让 Pico 的横向内边距把它挤成竖排 */
+/* 「操作」两个字别被 Pico 的内边距挤成竖排；右侧留 0.3rem，
+   让这两个字的中心正好落在垃圾桶图标的中线上 */
 .file-table th:last-child {
   padding-inline: 0;
+  padding-right: 0.3rem;
   white-space: nowrap;
+}
+
+.file-table td:last-child {
+  padding-inline: 0;
 }
 
 .file-table form {
