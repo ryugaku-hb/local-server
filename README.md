@@ -35,15 +35,15 @@ local-server/
 │   │
 │   ├── file/                       # 文件模块
 │   │   ├── __init__.py             # 定义 file blueprint
-│   │   ├── routes.py               # 路由注册（/file/...）
-│   │   ├── handlers.py             # 上传、下载、删除的请求处理
+│   │   ├── views.py                # 蓝图定义 + 视图（列表/上传/下载/删除）
+│   │   ├── handlers.py             # 列表页面组装、上传编排与结果汇总
 │   │   ├── file_operations.py      # 文件保存/下载/删除的实际操作
 │   │   ├── utils.py                # 文件名校验、路径解析、大小格式化等
 │   │   └── templates/file/         # 文件模块独立模板
 │   │
 │   ├── bbs/                        # BBS 模块
 │   │   ├── __init__.py             # 定义 bbs blueprint
-│   │   ├── routes.py               # 路由注册（/bbs/...）
+│   │   ├── routes.py               # 蓝图定义 + 视图（/bbs/...）
 │   │   ├── handlers.py             # 发帖、删帖的请求处理
 │   │   ├── models.py               # Post / PostModel，JSON 持久化
 │   │   ├── static/                 # 模块自带 css / js
