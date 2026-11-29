@@ -153,12 +153,12 @@ function submitByFetch(event, formEl, authorInput) {
       formEl.reset();
       if (authorInput) authorInput.value = author;
 
-      const title = formEl.querySelector("#title");
-      if (title) title.focus();
-
+      // 不再把焦点放回标题框：面板紧跟着收起，聚焦隐藏字段会把页面拽回顶部
       showStatus(document.getElementById("compose-status"), "ok", "已发布，列表已更新");
       // 与删帖、上传一致：右下角再弹一条，页面没动也能确认结果
       if (window.showToast) window.showToast("success", "帖子发布成功");
+      // 发完就收起：把新帖和整张列表露出来，不用手动再点一次
+      if (window.closePanel) window.closePanel("compose");
     })
     .catch(function (error) {
       const text = error.message || "发布失败，请重试";

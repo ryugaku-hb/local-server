@@ -68,6 +68,16 @@
     if (panel) setOpen(panel, true, { persist: false, focus: false });
   };
 
+  /**
+   * 供页面脚本调用：收起某个面板，并记住这个选择。
+   *
+   * @param {string} name - data-panel 的值。
+   */
+  window.closePanel = function (name) {
+    const panel = document.querySelector('[data-panel="' + name + '"]');
+    if (panel) setOpen(panel, false);
+  };
+
   function init() {
     document.querySelectorAll("[data-panel]").forEach((panel) => {
       const toggle = panel.querySelector(".panel-toggle");
