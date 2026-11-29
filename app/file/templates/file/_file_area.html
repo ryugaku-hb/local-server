@@ -1,0 +1,41 @@
+{# 文件区：数量 + 表格 / 空态。整块作为局部刷新的替换单元，
+   删除文件后前端只换这一块，页面位置不变 #}
+<div class="file-area" id="file-area">
+    <div class="card-header">
+        <h2>可供下载的文件</h2>
+        {% if files %}<span class="muted">共 {{ files | length }} 个</span>{% endif %}
+    </div>
+
+    {% if files %}
+    <table class="file-table">
+        <thead>
+            <tr>
+                <th scope="col">文件名</th>
+                <th scope="col">大小</th>
+                <th scope="col">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for filename in files %}
+            <tr>
+                <td>
+                    {# 文件名过长时省略显示，完整名字放在 title 里 #}
+                    <a href="{{ url_for('file.download', filename=filename) }}" class="file-name"
+                        title="{{ filename }}">{{ filename }}</a>
+                </td>
+                <td>{{ get_file_size(filename) }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('file.delete', filename=filename) }}"
+                        class="file-delete-form">
+                        <button type="submit" class="compact danger-ghost"
+                            onclick="return confirm('确定要删除此文件吗？')">删除</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="empty">还没有文件，选择文件后点「上传」即可。</p>
+    {% endif %}
+</div>

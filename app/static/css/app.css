@@ -535,6 +535,20 @@ button.danger-ghost:focus {
   gap: 0.75rem;
 }
 
+/* 卡片底部的操作结果提示：局部刷新时用，不跳页 */
+.card-status {
+  margin: 0.7rem 0 0;
+  font-size: 0.8125rem;
+}
+
+.card-status.is-ok {
+  color: #15803d;
+}
+
+.card-status.is-error {
+  color: #b42318;
+}
+
 .muted {
   margin: 0;
   color: var(--app-muted);

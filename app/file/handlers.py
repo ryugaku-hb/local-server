@@ -17,6 +17,9 @@ from .file_operations import save_file
 from .utils import (allowed_file, ensure_upload_folder_exists, get_file_size,
                     get_files)
 
+# 局部刷新的约定：脚本带这个请求头，服务端只回文件区片段而不是整页
+FRAGMENT_HEADER = "X-Requested-With"
+
 
 def index_page() -> str:
     """文件列表页面处理函数
@@ -40,6 +43,17 @@ def index_page() -> str:
     return render_template(
         "file/index.html", files=files, get_file_size=get_file_size
     )  # render_template(template_name, **context): 渲染指定模板并传递上下文变量
+
+
+def file_list_fragment() -> str:
+    """只渲染文件区（数量 + 表格 / 空态）。
+
+    删除文件后由前端就地替换这一块，页面滚动位置与上传区状态都不受影响。
+    """
+    ensure_upload_folder_exists()
+    return render_template(
+        "file/_file_area.html", files=get_files(), get_file_size=get_file_size
+    )
 
 
 def upload_handler() -> BaseResponse:

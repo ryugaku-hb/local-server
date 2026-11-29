@@ -13,10 +13,10 @@ Blueprint 定义与视图同处一文件，前缀和模板目录一眼可见：
 - 模板: 本模块下的 templates/（本模块无静态资源，故不声明 static_folder）
 """
 
-from flask import Blueprint, flash, redirect, url_for
+from flask import Blueprint, flash, jsonify, redirect, request, url_for
 
 from .file_operations import delete_file, download_file
-from .handlers import index_page, upload_handler
+from .handlers import FRAGMENT_HEADER, file_list_fragment, index_page, upload_handler
 
 file_bp = Blueprint(
     "file",
@@ -57,15 +57,22 @@ def download(filename: str):
 
 @file_bp.route("/delete/<filename>", methods=["POST"])
 def delete(filename: str):
-    """删除指定文件，用 POST 避免误触或爬虫误删。"""
+    """删除指定文件，用 POST 避免误触或爬虫误删。
+
+    页内局部刷新时只回文件区片段与失败 JSON，前端就地替换、不跳页；
+    普通提交仍走 flash + 重定向。
+    """
     result = delete_file(filename)
+    fragment = request.headers.get(FRAGMENT_HEADER) == "fetch"
 
     if result.success:
+        if fragment:
+            return file_list_fragment()
         flash(message=f"✅ 文件 {result.filename} 删除成功！", category="success")
-    else:
-        flash(
-            message=f"❌ 删除文件 {result.filename} 失败！错误：{result.error}",
-            category="danger",
-        )
+        return redirect(url_for("file.index"))
 
+    message = f"删除文件 {result.filename} 失败！错误：{result.error}"
+    if fragment:
+        return jsonify({"error": message}), 409
+    flash(message=f"❌ {message}", category="danger")
     return redirect(url_for("file.index"))
