@@ -43,7 +43,7 @@ local-server/
 │   │
 │   ├── bbs/                        # BBS 模块
 │   │   ├── __init__.py             # 定义 bbs blueprint
-│   │   ├── routes.py               # 蓝图定义 + 视图（/bbs/...）
+│   │   ├── views.py                # 蓝图定义 + 视图（/bbs/...）
 │   │   ├── handlers.py             # 取参数、调业务、翻成 flash 反馈
 │   │   ├── service.py              # 字段校验、长度上限、默认署名、发帖流程
 │   │   ├── repository.py           # SQLite 读写、分页查询、旧 JSON 导入
@@ -59,7 +59,10 @@ local-server/
 │   │   └── cli.py                  # 交互式输入端口与上传大小限制
 │   │
 │   ├── utils.py                    # 公共小工具（容量格式化等）
-│   ├── static/                     # 公共静态资源（css / js），base.html 统一引入
+│   ├── static/                     # 公共静态资源，base.html 统一引入
+│   │   ├── vendor/pico.min.css     # Pico.css（v2.1.1，MIT，本地副本）
+│   │   ├── css/                    # app.css（布局工具类）、flash-messages.css
+│   │   └── js/                     # flash-messages.js
 │   └── templates/                  # 公共模板（base.html、error.html、flash 消息片段）
 │
 ├── data/                   # 运行时数据（已 ignore，不进版本库；备份只需拷它）
@@ -73,6 +76,17 @@ local-server/
 ├── LICENSE
 └── README.md
 ```
+
+## 前端
+
+样式使用 [Pico.css](https://picocss.com) v2.1.1（MIT 许可），文件放在 `app/static/vendor/pico.min.css`，由 `base.html` 本地引用——**不依赖 CDN，断网也能正常显示**。
+
+Pico 是「语义化」框架：写 `<h1>`、`<form>`、`<table>`、`<button>` 就自动有样式，不需要记类名。项目只额外写了两份小样式：
+
+- `app/static/css/app.css`：布局工具类（两端对齐、行内按钮、文件名省略、错误页等）
+- `app/bbs/static/css/styles.css`：留言板的列表密度、hover 删除、正文折叠
+
+没有构建步骤，改完刷新即可。升级 Pico 只需要替换 `vendor/pico.min.css` 一个文件。
 
 ## 运行配置
 
