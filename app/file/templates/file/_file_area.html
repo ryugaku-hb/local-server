@@ -117,7 +117,7 @@
                     <span class="file-cell">
                         {{ file_icon(filename) }}
                         <a href="{{ url_for('file.download', filename=filename) }}" class="file-name"
-                            title="{{ filename }}">{{ filename }}</a>
+                            title="{{ filename }}"><span class="file-name-text">{{ filename }}</span></a>
                     </span>
                 </td>
                 <td>{{ get_file_size(filename) }}</td>

@@ -560,6 +560,74 @@ button.selected-remove:focus {
   min-width: 0;
 }
 
+/* 长文件名：链接本身当裁切窗口，内层文字在悬停时横向滚一遍。
+   省略号换成了右缘渐隐——既能看出后面还有内容，也留出了滚动的余地 */
+.file-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.file-name-text {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.file-name.is-clipped {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+}
+
+/* 滚动时左右都做渐隐，否则文字在左边界会被切成半个字 */
+.file-name.is-clipped:hover,
+.file-name.is-clipped:focus-visible {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 0.9rem,
+    #000 calc(100% - 1.5rem),
+    transparent
+  );
+  mask-image: linear-gradient(90deg, transparent, #000 0.9rem, #000 calc(100% - 1.5rem), transparent);
+}
+
+/* 是否溢出、滚多远、滚多久由 file-name-scroll.js 量好写进变量 */
+.file-name.is-clipped:hover .file-name-text,
+.file-name.is-clipped:focus-visible .file-name-text {
+  animation: file-name-scroll var(--scroll-duration, 2400ms) ease-in-out infinite alternate;
+}
+
+@keyframes file-name-scroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(calc(-1 * var(--scroll-shift, 0px)));
+  }
+}
+
+/* 关掉动效时改为悬停换行，至少让完整名字看得见，而不是永远截断 */
+@media (prefers-reduced-motion: reduce) {
+  .file-name.is-clipped {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .file-name.is-clipped:hover,
+  .file-name.is-clipped:focus-visible {
+    white-space: normal;
+    word-break: break-all;
+  }
+
+  .file-name.is-clipped:hover .file-name-text,
+  .file-name.is-clipped:focus-visible .file-name-text {
+    animation: none;
+  }
+}
+
 /* 分类配色：只改两个变量，形状由模板里的 SVG 决定 */
 .file-icon--pdf {
   --file-icon-fg: #b42318;
@@ -612,15 +680,6 @@ button.selected-remove:focus {
 }
 
 /* 文件名：主色 + 悬停下划线，过长省略 */
-.file-name {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  font-weight: 500;
-}
 
 /* ---------- 按钮 ---------- */
 
