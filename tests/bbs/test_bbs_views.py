@@ -37,3 +37,34 @@ def test_delete_unknown_id_redirects_without_crash(client):
 def test_bbs_page_renders(client):
     """BBS 首页能正常渲染（保证工厂装配没坏）。"""
     assert client.get("/bbs/").status_code == 200
+
+
+FRAGMENT_HEADERS = {"X-Requested-With": "fetch"}
+
+
+def test_new_post_returns_fragment_for_inline_refresh(client):
+    """带局部刷新头时只回帖子区片段，不再整页重定向。"""
+    response = client.post(
+        "/bbs/new",
+        data={"title": "局部发布", "content": "不该跳页", "author": "t"},
+        headers=FRAGMENT_HEADERS,
+    )
+
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert '<div class="post-area" id="post-area">' in html
+    assert "局部发布" in html
+    # 片段里不能混进整页骨架，否则前端替换会出现嵌套的 html/body
+    assert "<html" not in html and "<body" not in html
+
+
+def test_invalid_post_returns_json_error_for_inline_refresh(client):
+    """校验失败时回 400 + JSON，前端就地显示，不靠 flash。"""
+    response = client.post(
+        "/bbs/new",
+        data={"title": "   ", "content": "c", "author": "t"},
+        headers=FRAGMENT_HEADERS,
+    )
+
+    assert response.status_code == 400
+    assert response.get_json()["error"]
