@@ -13,7 +13,8 @@ import logging
 import math
 from typing import Union
 
-from flask import current_app, flash, redirect, render_template, request, url_for
+from flask import (current_app, flash, jsonify, redirect, render_template,
+                   request, url_for)
 from werkzeug.wrappers import Response as BaseResponse
 
 from .repository import PostRepository
@@ -30,6 +31,9 @@ logger = logging.getLogger(__name__)
 # 每页帖子数：列表式布局下 10 条一页，手机上也不会滚太久
 PAGE_SIZE = 10
 
+# 局部刷新的约定：脚本带这个请求头，服务端只回帖子区片段而不是整页
+FRAGMENT_HEADER = "X-Requested-With"
+
 
 def _get_post_repo() -> PostRepository:
     """从应用扩展中取出帖子仓库（由 create_app 统一构造）。
@@ -38,6 +42,24 @@ def _get_post_repo() -> PostRepository:
     调试模式下主/子进程各持一份内存副本，会互相覆盖写入。
     """
     return current_app.extensions["post_repo"]
+
+
+def _wants_fragment() -> bool:
+    """本次请求是否来自页内局部刷新（post_form.js 会带上 FRAGMENT_HEADER）。"""
+    return request.headers.get(FRAGMENT_HEADER) == "fetch"
+
+
+def _list_context(page: int = 1) -> dict:
+    """组装帖子区渲染需要的数据：列表、当前页、总页数、总数。
+
+    整页渲染与局部刷新的片段共用这一份，避免两处各算一遍导致页码不一致。
+    """
+    repo = _get_post_repo()
+    total = repo.count_posts()
+    pages = max(1, math.ceil(total / PAGE_SIZE))
+    page = min(max(page, 1), pages)
+    posts = repo.list_posts(limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
+    return {"posts": posts, "page": page, "pages": pages, "total": total}
 
 
 def _current_page(pages: int) -> int:
@@ -63,20 +85,16 @@ def index_page() -> str:
         TemplateNotFound: 如果模板文件不存在
     """
     try:
+        # 页码要按 TOTAL 给出的页数夹取，所以先取总数再取当页数据
         repo = _get_post_repo()
-        total = repo.count_posts()
-        pages = max(1, math.ceil(total / PAGE_SIZE))
-        page = _current_page(pages)
-        posts = repo.list_posts(limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
+        pages = max(1, math.ceil(repo.count_posts() / PAGE_SIZE))
+        context = _list_context(_current_page(pages))
         return render_template(
             "bbs/index.html",
-            posts=posts,
-            page=page,
-            pages=pages,
-            total=total,
             max_title=MAX_TITLE_CHARS,
             max_content=MAX_CONTENT_CHARS,
             max_author=MAX_AUTHOR_CHARS,
+            **context,
         )
     except Exception as e:
         # 处理可能的数据库 / 文件读取错误
@@ -86,11 +104,28 @@ def index_page() -> str:
         )
 
 
+def _post_failed(message: str, category: str) -> Union[str, BaseResponse]:
+    """发布失败的统一出口：局部刷新回 JSON，普通提交走 flash + 重定向。
+
+    局部刷新时不再 flash，否则错误会和页面上的红字提示重复，
+    还会残留到下一次整页刷新里。
+    """
+    if _wants_fragment():
+        status = 500 if category == "danger" else 400
+        return jsonify({"error": message}), status
+    flash(message, category)
+    return redirect(url_for("bbs.index"))
+
+
 def new_post_handler() -> Union[str, BaseResponse]:
     """新帖子发布处理函数
 
     处理用户提交的新帖子，包括输入验证、内容清理和保存。
-    使用 flash 消息提供用户反馈。
+
+    两种返回方式：
+    - 普通表单提交：flash 反馈 + 302 回列表（PRG，刷新不会重复发帖）
+    - 页内局部刷新（带 FRAGMENT_HEADER）：成功直接回帖子区片段，
+      校验失败回 {"error": ...} 的 JSON，前端就地显示，不整页跳转
 
     验证步骤：
     1. 检查必需字段是否存在
@@ -99,10 +134,7 @@ def new_post_handler() -> Union[str, BaseResponse]:
     4. 保存帖子并返回结果
 
     Returns:
-        BaseResponse: 重定向响应或部分 HTML 内容
-
-    Note:
-        支持 AJAX 提交，返回部分 HTML 用于动态更新
+        Union[str, BaseResponse]: 重定向响应、帖子区片段或错误 JSON
     """
     try:
         # 获取表单数据
@@ -114,12 +146,15 @@ def new_post_handler() -> Union[str, BaseResponse]:
         # 校验规则在 service.py，这里只关心「有没有错」和「怎么回复」
         error = validate_post_input(title, content, author)
         if error:
-            flash(error, "warning")
-            return redirect(url_for("bbs.index"))
+            return _post_failed(error, "warning")
 
         # 默认署名与落库都在 service.create_post 里
         repo = _get_post_repo()
         create_post(repo, title, content, author, ip)
+
+        if _wants_fragment():
+            # 新帖子在第一页最前面，直接回第一页的片段给前端替换
+            return render_template("bbs/_post_area.html", **_list_context())
 
         # PRG：提交成功后重定向回列表，刷新页面不会重复发帖
         flash("帖子发布成功！", "success")
@@ -127,13 +162,11 @@ def new_post_handler() -> Union[str, BaseResponse]:
 
     except ValueError as e:
         # 字段内容不合法属于可预期的业务错误
-        flash(f"发布帖子失败：{str(e)}", "warning")
-        return redirect(url_for("bbs.index"))
+        return _post_failed(f"发布帖子失败：{str(e)}", "warning")
     except Exception:
         # 其余异常属于程序问题，记日志后给用户笼统提示
         logger.exception("发布帖子时发生未预期错误")
-        flash("发布帖子失败：服务器内部错误", "danger")
-        return redirect(url_for("bbs.index"))
+        return _post_failed("发布帖子失败：服务器内部错误", "danger")
 
 
 def delete_post_handler(post_id: str) -> BaseResponse:

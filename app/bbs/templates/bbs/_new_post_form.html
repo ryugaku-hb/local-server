@@ -19,8 +19,11 @@
 
         <div class="compose-footer">
             <span class="muted">Enter 发布，Shift + Enter 换行</span>
-            <button type="submit" class="compact">发布</button>
+            <button type="submit" class="compact" id="post-submit">发布</button>
         </div>
 
     </form>
+
+    {# 局部发布的结果提示：成功/失败都在这里，不再整页跳转去读 flash #}
+    <p class="compose-status" id="compose-status" aria-live="polite" hidden></p>
 </section>

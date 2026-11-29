@@ -1,5 +1,11 @@
-// BBS 页面的轻量交互：记住署名、桌面端回车发布、超长正文折叠
-// 提交走普通表单 POST + 重定向（PRG），不拦截 submit，出错由服务端 flash 提示
+// BBS 页面交互：记住署名、桌面端回车发布、超长正文折叠、发布后局部刷新。
+//
+// 发布走 fetch：成功只替换帖子区片段并清空输入，失败就在表单下方提示，
+// 不整页跳转。没有 JS（或浏览器太旧）时表单仍是普通 POST + 重定向（PRG），
+// 功能不丢，只是要刷一次整页。
+
+const STATUS_HIDE_DELAY = 4000; // ms，成功提示自动消失的时间
+let statusTimer = 0;
 
 document.addEventListener("DOMContentLoaded", function () {
   const form = document.querySelector("#post-form");
@@ -7,14 +13,128 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (form) {
     restoreAuthor(authorInput);
-    form.addEventListener("submit", function () {
+    form.addEventListener("submit", function (event) {
       saveAuthor(authorInput);
+      submitByFetch(event, form, authorInput);
     });
     bindEnterToSubmit(form);
   }
 
-  collapseLongPosts();
+  collapseLongPosts(document);
 });
+
+/**
+ * 用 fetch 提交，成功后只替换帖子区。
+ *
+ * @param {SubmitEvent} event - 表单提交事件。
+ * @param {HTMLFormElement} formEl - 发帖表单。
+ * @param {HTMLInputElement|null} authorInput - 署名输入框。
+ */
+function submitByFetch(event, formEl, authorInput) {
+  // 环境不支持就直接走原生提交，别把功能拦死
+  if (!window.fetch || !window.FormData) return;
+
+  // 浏览器原生校验（required / maxlength）先过一遍，不通过不接管
+  if (!formEl.reportValidity()) {
+    event.preventDefault();
+    return;
+  }
+  event.preventDefault();
+
+  const submit = document.getElementById("post-submit");
+  const submitLabel = submit ? submit.textContent : "";
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = "发布中…";
+  }
+
+  const restoreSubmit = function () {
+    if (!submit) return;
+    submit.disabled = false;
+    submit.textContent = submitLabel;
+  };
+
+  fetch(formEl.action, {
+    method: "POST",
+    body: new FormData(formEl),
+    // 约定头：服务端据此只回帖子区片段 / 错误 JSON，而不是整页
+    headers: { "X-Requested-With": "fetch" },
+    credentials: "same-origin",
+  })
+    .then(async function (response) {
+      if (!response.ok) {
+        const payload = await response.json().catch(function () {
+          return {};
+        });
+        throw new Error(payload.error || "发布失败（" + response.status + "）");
+      }
+      return response.text();
+    })
+    .then(function (html) {
+      replacePostArea(html);
+
+      // 清空标题与正文；署名保留，下次还能直接用
+      const author = authorInput ? authorInput.value : "";
+      formEl.reset();
+      if (authorInput) authorInput.value = author;
+
+      const title = formEl.querySelector("#title");
+      if (title) title.focus();
+
+      showStatus("ok", "已发布，列表已更新");
+    })
+    .catch(function (error) {
+      showStatus("error", error.message || "发布失败，请重试");
+    })
+    .then(restoreSubmit);
+}
+
+/**
+ * 用片段替换整块帖子区（连容器一起换，避免只换内层时叠出重复 id）。
+ *
+ * @param {string} html - 服务端返回的帖子区片段。
+ */
+function replacePostArea(html) {
+  const current = document.getElementById("post-area");
+  if (!current) {
+    // 结构对不上（比如模板改过）就退回整页刷新，别让内容静默丢失
+    window.location.reload();
+    return;
+  }
+
+  const holder = document.createElement("div");
+  holder.innerHTML = html.trim();
+  const fresh = holder.firstElementChild;
+  if (!fresh) {
+    window.location.reload();
+    return;
+  }
+
+  current.replaceWith(fresh);
+  collapseLongPosts(fresh);
+}
+
+/**
+ * 在发帖卡片下方显示成功/失败提示。
+ *
+ * @param {"ok"|"error"} kind - 提示类型。
+ * @param {string} text - 提示文案。
+ */
+function showStatus(kind, text) {
+  const status = document.getElementById("compose-status");
+  if (!status) return;
+
+  status.hidden = false;
+  status.className = "compose-status is-" + kind;
+  status.textContent = text;
+
+  window.clearTimeout(statusTimer);
+  if (kind === "ok") {
+    statusTimer = window.setTimeout(function () {
+      status.hidden = true;
+    }, STATUS_HIDE_DELAY);
+  }
+}
 
 /**
  * 在正文框里按 Enter 直接发布；Shift + Enter 仍是换行。
@@ -37,11 +157,16 @@ function bindEnterToSubmit(formEl) {
 /**
  * 正文超过折叠高度时加渐隐并补一个「展开全文」按钮。
  * 阈值与样式里的 max-height: 16rem 保持一致。
+ *
+ * @param {ParentNode} root - 搜索范围；局部刷新后只处理新插入的节点。
  */
-function collapseLongPosts() {
+function collapseLongPosts(root) {
   const LIMIT = 256; // px，约等于 16rem
-  document.querySelectorAll(".post-content").forEach(function (el) {
+  root.querySelectorAll(".post-content").forEach(function (el) {
+    // 处理过的跳过，避免重复插按钮
+    if (el.dataset.foldInit) return;
     if (el.scrollHeight <= LIMIT) return;
+    el.dataset.foldInit = "1";
 
     el.classList.add("is-collapsed");
 

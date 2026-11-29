@@ -38,6 +38,20 @@
   gap: 0.75rem;
 }
 
+/* 局部发布的结果提示：成功后自动消失，失败留在原位等用户修改 */
+.compose-status {
+  margin: 0.6rem 0 0;
+  font-size: 0.8125rem;
+}
+
+.compose-status.is-ok {
+  color: #15803d;
+}
+
+.compose-status.is-error {
+  color: #b42318;
+}
+
 /* ---------- 帖子列表 ---------- */
 
 .post-list {

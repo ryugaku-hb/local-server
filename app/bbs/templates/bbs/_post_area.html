@@ -1,0 +1,28 @@
+{# 帖子区：数量/页码 + 列表 + 分页。
+   整块作为局部刷新的替换单元：发帖后前端把 #post-area 整块换掉，
+   容器随片段一起替换，不会像只换内层那样叠出重复 id #}
+<div class="post-area" id="post-area">
+    <div class="card-header">
+        <h2>最近的帖子</h2>
+        <span class="muted">
+            共 {{ total }} 条{% if pages > 1 %} · 第 {{ page }} / {{ pages }} 页{% endif %}
+        </span>
+    </div>
+
+    {% include "bbs/_post_list.html" %}
+
+    {% if pages > 1 %}
+    <nav class="pager" aria-label="帖子分页">
+        {% if page > 1 %}
+        <a class="pager-link" href="{{ url_for('bbs.index', page=page - 1) }}">← 上一页</a>
+        {% else %}
+        <span class="pager-link is-disabled">← 上一页</span>
+        {% endif %}
+        {% if page < pages %}
+        <a class="pager-link" href="{{ url_for('bbs.index', page=page + 1) }}">下一页 →</a>
+        {% else %}
+        <span class="pager-link is-disabled">下一页 →</span>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
