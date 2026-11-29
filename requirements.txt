@@ -1,4 +1,14 @@
-# 运行依赖（版本锁定，与开发环境一致）
+# 运行依赖（全量锁定，含传递依赖，保证换机器装出同一套版本）
 # 安装：pip install -r requirements.txt
+# 升级某个包后请重新执行：pip freeze | grep -v -e pytest -e ruff 后手工回填
+
+# --- 直接依赖 ---
 Flask==3.1.2
 Werkzeug==3.1.4
+
+# --- 传递依赖（Flask / Werkzeug 拉下来的，锁住以免版本漂移）---
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+itsdangerous==2.2.0
+click==8.3.1
+blinker==1.9.0
