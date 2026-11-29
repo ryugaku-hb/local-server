@@ -78,7 +78,13 @@
     input.files = transfer.files;
   }
 
-  function render() {
+  /**
+   * 重绘已选清单。
+   *
+   * @param {number} enterFrom - 本次新增的起始下标；只有它之后的条目播入场动画，
+   *   已存在的条目重渲染时不跟着闪一下。
+   */
+  function render(enterFrom = -1) {
     list.replaceChildren();
     list.hidden = picked.length === 0;
     dropzone.classList.toggle("is-compact", picked.length > 0);
@@ -86,6 +92,11 @@
     for (const [index, file] of picked.entries()) {
       const item = document.createElement("li");
       item.className = "selected-item";
+      if (enterFrom >= 0 && index >= enterFrom) {
+        item.classList.add("is-new");
+        // 同批加入的文件依次进场，最多错开 6 条
+        item.style.animationDelay = `${Math.min(index - enterFrom, 6) * 35}ms`;
+      }
 
       const name = document.createElement("span");
       name.className = "selected-name";
@@ -124,17 +135,37 @@
   }
 
   input.addEventListener("change", () => {
+    const before = picked.length;
     showRejected(addFiles(input.files));
     syncInput();
-    render();
+    render(before);
   });
 
   list.addEventListener("click", (event) => {
     const remove = event.target.closest(".selected-remove");
     if (!remove) return;
-    picked.splice(Number(remove.dataset.index), 1);
-    syncInput();
-    render();
+
+    const item = remove.closest(".selected-item");
+    // 正在收起的条目不再响应，避免连点把下标弄乱
+    if (!item || item.classList.contains("is-leaving")) return;
+
+    const file = picked[Number(remove.dataset.index)];
+    item.classList.add("is-leaving");
+
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      // 按对象引用回查下标：即使期间删了别的条目也不会错位
+      const at = picked.indexOf(file);
+      if (at >= 0) picked.splice(at, 1);
+      syncInput();
+      render();
+    };
+
+    // 动画结束后出列；动画被系统禁用时由定时器兜底
+    item.addEventListener("animationend", finish, { once: true });
+    window.setTimeout(finish, 260);
   });
 
   // 拖放：dragover 必须 preventDefault，否则不会触发 drop
@@ -152,9 +183,10 @@
     event.preventDefault();
     dropzone.classList.remove("is-dragover");
     if (event.dataTransfer.files.length === 0) return;
+    const before = picked.length;
     showRejected(addFiles(event.dataTransfer.files));
     syncInput();
-    render();
+    render(before);
   });
 
   // 拖到页面其它位置时不要让浏览器直接打开文件
@@ -172,6 +204,7 @@
     // 提交后禁用，避免重复点击造成两次上传
     submit.disabled = true;
     submit.textContent = "上传中…";
+    submit.classList.add("is-busy");
   });
 
   // 初始态：没有文件时按钮不可用

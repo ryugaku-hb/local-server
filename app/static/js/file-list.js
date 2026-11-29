@@ -71,6 +71,8 @@
       return;
     }
 
+    // 新片段淡入并轻微上移，替代「内容瞬间换掉」的突兀感
+    fresh.classList.add("anim-swap");
     current.replaceWith(fresh);
   }
 
@@ -87,6 +89,10 @@
     status.hidden = false;
     status.className = "card-status is-" + kind;
     status.textContent = text;
+
+    // 重排一次再挂动画类，连续提示时也能重新播放
+    void status.offsetWidth;
+    status.classList.add("anim-pop");
 
     window.clearTimeout(status._hideTimer);
     if (kind === "ok") {

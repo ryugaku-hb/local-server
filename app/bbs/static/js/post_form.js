@@ -85,12 +85,14 @@ function submitByFetch(event, formEl, authorInput) {
   if (submit) {
     submit.disabled = true;
     submit.textContent = "发布中…";
+    submit.classList.add("is-busy");
   }
 
   const restoreSubmit = function () {
     if (!submit) return;
     submit.disabled = false;
     submit.textContent = submitLabel;
+    submit.classList.remove("is-busy");
   };
 
   fetch(formEl.action, {
@@ -110,7 +112,8 @@ function submitByFetch(event, formEl, authorInput) {
       return response.text();
     })
     .then(function (html) {
-      replacePostArea(html);
+      // 新发的那条在最上面，给它一次底色高亮
+      replacePostArea(html, { highlight: true });
 
       // 清空标题与正文；署名保留，下次还能直接用
       const author = authorInput ? authorInput.value : "";
@@ -133,7 +136,7 @@ function submitByFetch(event, formEl, authorInput) {
  *
  * @param {string} html - 服务端返回的帖子区片段。
  */
-function replacePostArea(html) {
+function replacePostArea(html, options) {
   const current = document.getElementById("post-area");
   if (!current) {
     // 结构对不上（比如模板改过）就退回整页刷新，别让内容静默丢失
@@ -149,7 +152,15 @@ function replacePostArea(html) {
     return;
   }
 
+  // 新片段淡入，避免整块内容瞬间换脸
+  fresh.classList.add("anim-swap");
   current.replaceWith(fresh);
+
+  if (options && options.highlight) {
+    const first = fresh.querySelector(".post-item");
+    if (first) first.classList.add("is-new-post");
+  }
+
   collapseLongPosts(fresh);
 }
 
@@ -166,6 +177,10 @@ function showStatus(status, kind, text) {
   status.hidden = false;
   status.className = "card-status is-" + kind;
   status.textContent = text;
+
+  // 重排一次再挂动画类，连续提示时也能重新播放
+  void status.offsetWidth;
+  status.classList.add("anim-pop");
 
   window.clearTimeout(status._hideTimer);
   if (kind === "ok") {

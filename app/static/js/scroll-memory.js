@@ -45,6 +45,15 @@
     if (document.visibilityState === "hidden") saveScroll();
   });
 
+  // 顶栏离开页首后加一层薄阴影：只切 class，过渡交给 CSS
+  // 滚动事件本身就按帧触发，这里不再套 rAF，省掉一层调度
+  const nav = document.querySelector(".app-nav");
+  if (nav) {
+    const syncNav = () => nav.classList.toggle("is-scrolled", window.scrollY > 4);
+    window.addEventListener("scroll", syncNav, { passive: true });
+    syncNav();
+  }
+
   // 本脚本在 body 末尾，布局已就绪先恢复一次；load 后再兜一次（页面高度可能刚稳定）
   restoreScroll();
   window.addEventListener(

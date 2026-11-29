@@ -1,0 +1,260 @@
+/* 交互动效层：入场、局部替换、状态提示、按钮与拖放反馈。
+   全部用原生 keyframes 实现（思路上参考 animate.css 的 fadeInUp / zoomIn / pulse 一类），
+   不引入第三方动画库：离线可用、体积只有几十行，也不会和 Pico 的样式打架。
+   系统开启「减少动效」时，本文件末尾会统一关掉动画与过渡。 */
+
+:root {
+  /* 时长与曲线集中管理，避免每个组件各写一套 */
+  --motion-fast: 0.16s;
+  --motion-base: 0.3s;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- 首屏入场：标题先到，卡片随后错开 80ms ---------- */
+
+main .page-head {
+  animation: rise-in 0.34s var(--motion-ease) both;
+}
+
+main > .card,
+.bbs-wrap > .card {
+  animation: rise-in 0.34s var(--motion-ease) both;
+  animation-delay: 0.06s;
+}
+
+main > .card + .card,
+.bbs-wrap > .card + .card {
+  animation-delay: 0.12s;
+}
+
+/* ---------- 局部替换：删除/发帖后换上的片段 ---------- */
+
+/* 由 JS 在替换完成后加到新节点上，避免整页刷新时也播一遍 */
+.anim-swap {
+  animation: swap-in 0.3s var(--motion-ease) both;
+}
+
+/* ---------- 卡片底部的结果提示 ---------- */
+
+/* 由 JS 每次显示时重加，强制重排后可以重复播放 */
+.card-status.anim-pop {
+  animation: pop-in 0.28s var(--motion-ease) both;
+}
+
+/* ---------- 按钮：按下回弹、悬停微抬 ---------- */
+
+button,
+.pager-link {
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    box-shadow 0.2s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* 初始就禁用的按钮别从主色淡成灰底，直接给最终配色 */
+button:disabled {
+  transition: none;
+}
+
+/* 主操作按钮悬停时轻微抬起，给出「可以点」的反馈 */
+button.inline:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
+}
+
+.pager-link:hover {
+  transform: translateY(-1px);
+}
+
+/* 提交中：文案旁边转一个小圈，替代干等的静态文字 */
+button.is-busy::before {
+  content: "";
+  display: inline-block;
+  width: 0.68rem;
+  height: 0.68rem;
+  margin-right: 0.4rem;
+  vertical-align: -0.06rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.8;
+  animation: spin 0.7s linear infinite;
+}
+
+/* ---------- 顶栏：滚动后加一层薄阴影 ---------- */
+
+.app-nav {
+  transition: box-shadow 0.25s ease;
+}
+
+.app-nav.is-scrolled {
+  box-shadow: 0 1px 0 rgba(16, 24, 40, 0.04), 0 8px 20px rgba(16, 24, 40, 0.07);
+}
+
+/* ---------- 上传区：拖入时图标上下浮动 ---------- */
+
+.dropzone label.dropzone-hit {
+  transition: padding 0.25s var(--motion-ease);
+}
+
+.dropzone-icon {
+  transition:
+    width 0.25s var(--motion-ease),
+    height 0.25s var(--motion-ease),
+    transform 0.25s var(--motion-ease);
+}
+
+.dropzone:hover .dropzone-icon,
+.dropzone:focus-within .dropzone-icon {
+  transform: translateY(-2px) scale(1.05);
+}
+
+/* 拖入时的持续浮动，明确表示「松手就会加进来」 */
+.dropzone.is-dragover .dropzone-icon {
+  animation: bob 0.9s ease-in-out infinite;
+}
+
+/* 格式胶囊悬停微抬，顺便说明这一枚是可用的扩展名 */
+.format-chip {
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.format-chip:hover {
+  color: var(--pico-primary);
+  border-color: #c7c2fb;
+  transform: translateY(-1px);
+}
+
+/* ---------- 已选文件清单：新增滑入、移除收起 ---------- */
+
+/* 只给这次新加的那一条，已存在的条目重渲染时不跟着闪 */
+.selected-item.is-new {
+  animation: item-in 0.24s var(--motion-ease) both;
+}
+
+.selected-item.is-leaving {
+  pointer-events: none;
+  animation: item-out 0.18s ease forwards;
+}
+
+/* ---------- 文件表：行悬停过渡 ---------- */
+
+.file-table tbody td {
+  transition: background-color 0.15s ease;
+}
+
+/* ---------- 留言板：刚发布的帖子底色高亮一下 ---------- */
+
+/* 不带 forwards：动画结束后交还给 hover 等常态样式 */
+.post-item.is-new-post {
+  animation: new-post 1.4s ease-out;
+}
+
+/* ---------- keyframes ---------- */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes item-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes new-post {
+  from {
+    background-color: #eef2ff;
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
+/* ---------- 减少动效：一次性关掉全部动画与过渡 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
