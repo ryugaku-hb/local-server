@@ -614,7 +614,8 @@ button.selected-remove:focus {
 }
 
 /* 删除按钮只留图标：窄屏上文字太占宽度，垃圾桶已足够表意 */
-.delete-icon {
+/* 提到 button.compact 之上：compact 的 padding/width 会覆盖普通的 .delete-icon */
+button.compact.delete-icon {
   display: inline-grid;
   place-items: center;
   width: 2.2rem;
@@ -626,6 +627,14 @@ button.selected-remove:focus {
 .delete-icon svg {
   width: 16px;
   height: 16px;
+}
+
+/* 触屏没有精确指针，35px 太小容易点不中；放大到 44px 的可点区域 */
+@media (max-width: 640px), (hover: none) {
+  button.compact.delete-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 /* 文件类型图标：浅底色块 + 同色线性图标，靠颜色区分大类 */

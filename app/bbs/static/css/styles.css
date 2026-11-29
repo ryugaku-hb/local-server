@@ -121,6 +121,20 @@
   cursor: pointer;
 }
 
+.post-delete.delete-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  line-height: 0;
+}
+
+.post-delete.delete-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
 .post-delete:hover,
 .post-delete:focus {
   color: #dc2626;
@@ -131,6 +145,14 @@
 @media (hover: none) {
   .post-actions {
     opacity: 1;
+  }
+}
+
+/* 触屏同样把删除的可点区域放大到 44px */
+@media (max-width: 640px), (hover: none) {
+  .post-delete.delete-icon {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
 

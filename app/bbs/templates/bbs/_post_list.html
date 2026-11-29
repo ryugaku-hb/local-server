@@ -16,7 +16,16 @@
             <form action="{{ url_for('bbs.delete_post', post_id=post.id, page=page) }}" method="post"
                 class="post-actions post-delete-form"
                 onsubmit="return confirm('确定删除这条帖子？删除后无法恢复。');">
-                <button type="submit" class="post-delete">删除</button>
+                <button type="submit" class="post-delete delete-icon"
+                    aria-label="删除帖子：{{ post.title }}" title="删除帖子">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4.5 7h15" />
+                        <path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7" />
+                        <path d="M6.8 7l.8 11.5A1.8 1.8 0 0 0 9.4 20h5.2a1.8 1.8 0 0 0 1.8-1.5L17.2 7" />
+                        <path d="M10.3 10.6v5.2M13.7 10.6v5.2" />
+                    </svg>
+                </button>
             </form>
         </div>
 
