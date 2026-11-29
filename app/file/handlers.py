@@ -97,9 +97,10 @@ def upload_handler() -> BaseResponse:
         return redirect(request.url)
 
     # 初始化结果计数
-    success_count = 0
-    fail_count = 0
-    failed_files = []
+    # 分类收集结果，循环里不再逐条 flash（否则上传 10 个文件会弹 11 条消息）
+    succeeded: list[str] = []
+    duplicated: list[str] = []
+    rejected: list[str] = []
 
     # 处理每个文件
     for file in files:
@@ -107,46 +108,73 @@ def upload_handler() -> BaseResponse:
             result = save_file(file)
 
             if not result.success:
-                # 文件保存失败
-                fail_count += 1
-                failed_files.append(result.filename)
-                flash(
-                    message=f"⚠️ 文件 【{result.filename}】 已存在！",
-                    category="warning",
-                )
+                # 保存失败，通常是同名文件已存在
+                duplicated.append(result.filename)
             else:
-                # 文件上传成功
-                success_count += 1
-                flash(
-                    message=f"✅ 文件 【{result.filename}】 上传成功！",
-                    category="success",
-                )
+                succeeded.append(result.filename)
         else:
-            fail_count += 1
-            failed_files.append(file.filename or "unknown")
-            flash(
-                message=f"❌ 文件 【{file.filename or 'unknown'}】 类型不允许。",
-                category="danger",
-            )
+            rejected.append(file.filename or "unknown")
 
-    # 总结上传结果
-    if success_count > 0 and fail_count == 0:
-        flash(
-            message=f"✅ 所有 {success_count} 个文件上传成功！",
-            category="success",
-        )
-    elif success_count > 0 and fail_count > 0:
-        flash(
-            message=f"⚠️ {success_count} 个文件上传成功，{fail_count} 个失败。",
-            category="warning",
-        )
-    elif fail_count > 0:
-        flash(
-            message=f"❌ 所有 {fail_count} 个文件上传失败。",
-            category="danger",
-        )
+    # 只发一条汇总消息
+    message, category = _summarize_upload(succeeded, duplicated, rejected)
+    flash(message=message, category=category)
 
     return redirect(url_for("file.index"))
+
+
+def _join_names(names: list[str], limit: int = 3) -> str:
+    """把文件名列表拼成一句话，超过 limit 个时只列前几个。
+
+    Args:
+        names (list[str]): 文件名列表。
+        limit (int): 最多列出几个名字。
+
+    Returns:
+        str: 拼接后的文件名描述。
+    """
+    head = "、".join(names[:limit])
+    if len(names) > limit:
+        return f"{head} 等 {len(names)} 个"
+    return head
+
+
+def _summarize_upload(
+    succeeded: list[str], duplicated: list[str], rejected: list[str]
+) -> tuple[str, str]:
+    """把上传结果汇总成一条 flash 文案。
+
+    Args:
+        succeeded (list[str]): 上传成功的文件名。
+        duplicated (list[str]): 因同名而失败的文件名。
+        rejected (list[str]): 因扩展名不在白名单而失败的文件名。
+
+    Returns:
+        tuple[str, str]: (提示文案, flash 类别)
+    """
+    total = len(succeeded) + len(duplicated) + len(rejected)
+    failed = len(duplicated) + len(rejected)
+
+    if total == 0:
+        return "⚠️ 未收到任何文件。", "warning"
+
+    if failed == 0:
+        return f"✅ {len(succeeded)} 个文件上传成功：{_join_names(succeeded)}", "success"
+
+    # 失败原因拼成一段括号说明，避免拆成多条消息
+    reasons = []
+    if duplicated:
+        reasons.append(f"已存在：{_join_names(duplicated)}")
+    if rejected:
+        reasons.append(f"类型不允许：{_join_names(rejected)}")
+    detail = "；".join(reasons)
+
+    if not succeeded:
+        return f"❌ {failed} 个文件上传失败（{detail}）", "danger"
+
+    return (
+        f"⚠️ {len(succeeded)} 个成功，{failed} 个失败（{detail}）",
+        "warning",
+    )
 
 
 def download_handler(filename: str) -> Response:
