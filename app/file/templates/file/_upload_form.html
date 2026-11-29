@@ -31,4 +31,11 @@
         <button type="submit" class="btn btn-outline-secondary">上传</button>
     </div>
 
+    {# 上限提示：来自 app/__init__.py 的 context processor，避免用户传完才发现超限 #}
+    {% if max_upload_label %}
+    <p class="form-text text-secondary mb-3">
+        单次上传总大小上限 {{ max_upload_label }}（服务端限制，超限会直接返回 413）。
+    </p>
+    {% endif %}
+
 </form>

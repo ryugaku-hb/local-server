@@ -10,6 +10,7 @@ from .defaults import (
     BBS_DATA_FILE,
     DEBUG,
     HOST,
+    LOG_FILE,
     MAX_CONTENT_LENGTH,
     MAX_PORT,
     MIN_PORT,
@@ -34,6 +35,7 @@ class Config:
     - ALLOWED_EXTENSIONS: 允许的文件扩展名集合
     - UPLOAD_FOLDER: 文件上传目录路径
     - BBS_DATA_FILE: BBS 数据文件路径
+    - LOG_FILE: 日志文件路径
     """
 
     PORT: int = PORT
@@ -44,6 +46,7 @@ class Config:
     ALLOWED_EXTENSIONS: Set[str] = ALLOWED_EXTENSIONS
     UPLOAD_FOLDER: str = UPLOAD_FOLDER
     BBS_DATA_FILE: str = BBS_DATA_FILE
+    LOG_FILE: str = LOG_FILE
 
     @classmethod
     def validate(cls) -> None:
@@ -89,6 +92,11 @@ class Config:
         )  # os.path.dirname(path) 返回指定路径的目录部分
         if bbs_dir:
             os.makedirs(bbs_dir, exist_ok=True)
+
+        # 确保日志目录存在（configure_logging 也会补建，这里提前兜住）
+        log_dir: str = os.path.dirname(cls.LOG_FILE)
+        if log_dir:
+            os.makedirs(log_dir, exist_ok=True)
 
     # 注意：原先的 get_upload_path(filename) 已被移除。
     # 它只是裸调 os.path.join，不校验文件名，容易被误用成路径穿越的入口。

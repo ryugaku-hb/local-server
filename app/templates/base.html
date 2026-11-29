@@ -68,11 +68,11 @@
                     nav-link: 单个导航链接
                     active: 当前页高亮，由 Jinja 条件动态添加
                     #}
-                    <a class="nav-link {% if request.endpoint.startswith('file.') %}active{% endif %}"
+                    <a class="nav-link {% if (request.endpoint or '').startswith('file.') %}active{% endif %}"
                         href="{{ url_for('file.index') }}">文件管理</a>
 
                     {# BBS 导航项 #}
-                    <a class="nav-link {% if request.endpoint.startswith('bbs.') %}active{% endif %}"
+                    <a class="nav-link {% if (request.endpoint or '').startswith('bbs.') %}active{% endif %}"
                         href="{{ url_for('bbs.index') }}">BBS</a>
                 </div>
             </div>

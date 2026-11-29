@@ -46,3 +46,7 @@ UPLOAD_FOLDER: str = os.getenv("UPLOAD_FOLDER", "cache/file/uploads")
 # BBS 数据文件路径
 # 存储 BBS 帖子数据的 JSON 文件路径
 BBS_DATA_FILE: str = os.getenv("BBS_DATA_FILE", "cache/bbs/posts.json")
+
+# 日志文件路径
+# 便于事后排查上传失败、数据损坏等事件；单文件 1 MB，保留 3 份历史
+LOG_FILE: str = os.getenv("LOG_FILE", "cache/app.log")

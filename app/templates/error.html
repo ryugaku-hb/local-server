@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{# 通用错误页：404 / 413 / 500 共用。
+   由 app/__init__.py 里的 errorhandler 传入 code、title、detail。 #}
+
+{% block title %}{{ code }} · {{ title }}{% endblock title %}
+
+{% block content %}
+<div class="text-center py-5">
+    <p class="display-4 fw-bold text-secondary mb-2">{{ code }}</p>
+    <h1 class="h4 mb-3">{{ title }}</h1>
+    <p class="text-secondary mb-4">{{ detail }}</p>
+
+    <div class="d-flex justify-content-center gap-2">
+        <a class="btn btn-primary" href="{{ url_for('file.index') }}">回到文件管理</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('bbs.index') }}">去 BBS</a>
+    </div>
+</div>
+{% endblock content %}

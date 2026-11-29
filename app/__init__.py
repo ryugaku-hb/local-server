@@ -2,6 +2,7 @@
 Flask 应用工厂模块
 
 此模块定义了 Flask 应用的创建函数，包括：
+- 日志配置
 - 应用实例化
 - 配置加载
 - 蓝图注册
@@ -11,12 +12,72 @@ Flask 应用工厂模块
 - create_app(): 应用工厂函数
 """
 
-from flask import Flask, redirect, url_for
+import logging
+import os
+from logging.handlers import RotatingFileHandler
+
+from flask import Flask, redirect, render_template, request, url_for
 
 from .bbs import bbs_bp
 from .bbs.models import PostModel
 from .config import Config
 from .file import file_bp
+
+logger = logging.getLogger(__name__)
+
+# 日志文件滚动上限：单文件 1 MB，保留 3 份历史
+LOG_MAX_BYTES = 1_000_000
+LOG_BACKUP_COUNT = 3
+
+
+def configure_logging(config: type[Config]) -> None:
+    """统一配置根日志：控制台 + 按大小滚动的文件。
+
+    全项目只有 bbs 的 models/handlers 用 logging，如果不在这里统一配置，
+    默认的 root logger 没有格式、没有时间戳、也不会落盘，出了问题只能靠终端
+    里滚动过的输出回看。配置成文件后，上传失败、数据文件损坏备份这类事件
+    可以事后查 cache/app.log。
+
+    Args:
+        config: 配置类，提供 LOG_FILE 与 DEBUG。
+    """
+    log_path = config.LOG_FILE
+    log_dir = os.path.dirname(log_path)
+    if log_dir:
+        os.makedirs(log_dir, exist_ok=True)
+
+    formatter = logging.Formatter(
+        fmt="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+
+    file_handler = RotatingFileHandler(
+        log_path,
+        maxBytes=LOG_MAX_BYTES,
+        backupCount=LOG_BACKUP_COUNT,
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(formatter)
+
+    # 反复调用 create_app（测试里每个用例都会建一次）时不叠加 handler
+    logging.basicConfig(
+        level=logging.DEBUG if config.DEBUG else logging.INFO,
+        handlers=[console_handler, file_handler],
+        force=True,
+    )
+
+
+def _human_size(num_bytes: int) -> str:
+    """把字节数转成人类可读的容量，用于错误提示。"""
+    size = float(num_bytes)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if size < 1024 or unit == "TB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:g} {unit}"
+        size /= 1024
+    return f"{size:g} TB"
 
 
 def create_app(config: type[Config]) -> Flask:
@@ -31,6 +92,9 @@ def create_app(config: type[Config]) -> Flask:
     Returns:
         Flask: 配置完成的 Flask 应用实例。
     """
+    # 统一日志：控制台 + 滚动文件，必须在其它模块打日志之前完成
+    configure_logging(config)
+
     # 创建 Flask 应用实例，指定模板和静态文件目录
     app = Flask(__name__, template_folder="templates", static_folder="static")
 
@@ -45,16 +109,60 @@ def create_app(config: type[Config]) -> Flask:
     app.register_blueprint(file_bp)  # 文件上传/下载模块
     app.register_blueprint(bbs_bp)  # BBS 公告板模块
 
+    @app.context_processor
+    def inject_upload_limit() -> dict[str, str | None]:
+        """给模板提供单次请求大小上限的可读文案，上传表单据此显示提示。"""
+        limit = app.config.get("MAX_CONTENT_LENGTH") or 0
+        return {"max_upload_label": _human_size(limit) if limit else None}
+
     # 定义根路径路由，重定向到文件模块首页
     @app.route("/")
     def home():
         return redirect(url_for("file.index"))
-        # 可选：重定向到 BBS 首页
-        # return redirect(url_for("bbs.index"))
 
-    # 定义 404 错误处理器，重定向到文件模块首页
+    # 错误页统一渲染 error.html：给出真实状态码，而不是掩盖成跳转，
+    # 否则写错的地址会被当成"提交成功"的 302。
     @app.errorhandler(404)
-    def page_not_found(e):
-        return redirect(url_for("file.index"))
+    def page_not_found(error):
+        return (
+            render_template(
+                "error.html",
+                code=404,
+                title="页面不存在",
+                detail="这个地址没有对应的功能，可能是链接写错了。",
+            ),
+            404,
+        )
+
+    @app.errorhandler(413)
+    def request_entity_too_large(error):
+        limit = app.config.get("MAX_CONTENT_LENGTH") or 0
+        detail = (
+            f"本次上传超过了单次 {_human_size(limit)} 的上限，请分批上传，"
+            "或调大 FLASK_MAX_CONTENT_LENGTH。"
+            if limit
+            else "上传内容过大。"
+        )
+        logger.warning("413 请求体超限：%s", request.path)
+        return (
+            render_template(
+                "error.html", code=413, title="上传内容过大", detail=detail
+            ),
+            413,
+        )
+
+    @app.errorhandler(500)
+    def internal_error(error):
+        # 不把堆栈暴露给浏览器，但完整记进日志，便于事后定位
+        logger.exception("500 未处理异常：%s", request.path)
+        return (
+            render_template(
+                "error.html",
+                code=500,
+                title="服务器出错了",
+                detail="详细堆栈已经写进 cache/app.log，可对照时间点查看。",
+            ),
+            500,
+        )
 
     return app
