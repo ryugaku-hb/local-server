@@ -1,0 +1,79 @@
+{
+  // VS Code「运行与调试」面板的启动项。
+  // 打开方式：左侧活动栏 Run and Debug（⌘⇧D），或按 F5 运行当前选中的配置。
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // 日常开发用这个：关闭热重载，断点不会被重启的子进程打断。
+      // 端口与上传上限通过环境变量给出，因此启动时不会再弹出 input() 提示。
+      "name": "启动服务（调试）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "FLASK_PORT": "5001",
+        "FLASK_MAX_CONTENT_LENGTH": "524288000",
+        "FLASK_DEBUG": "false"
+      }
+    },
+    {
+      // 改代码自动重载，适合调模板和样式；调试器挂在主进程上，
+      // 断点命中率不如上面那个稳定。
+      "name": "启动服务（热重载）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "subProcess": true,
+      "justMyCode": true,
+      "env": {
+        "FLASK_PORT": "5001",
+        "FLASK_MAX_CONTENT_LENGTH": "524288000",
+        "FLASK_DEBUG": "true"
+      }
+    },
+    {
+      // 手机 / 其它电脑访问用这个：监听 0.0.0.0，但调试模式必须关闭，
+      // 否则 Werkzeug 交互式调试器会暴露给同网段所有人。
+      "name": "启动服务（局域网可访问）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "FLASK_HOST": "0.0.0.0",
+        "FLASK_PORT": "5001",
+        "FLASK_MAX_CONTENT_LENGTH": "524288000",
+        "FLASK_DEBUG": "false"
+      }
+    },
+    {
+      // 跑 tests/ 下的全部用例，可在断点处停下看变量。
+      "name": "运行全部测试",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      // 只调试当前打开的那个测试文件。
+      "name": "调试当前测试文件",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q", "${file}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

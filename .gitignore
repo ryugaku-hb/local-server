@@ -171,6 +171,5 @@ cython_debug/
 .pypirc
 
 cache
-.vscode
 .DS_Store
 .github

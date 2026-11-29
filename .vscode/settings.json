@@ -1,0 +1,26 @@
+{
+  "files.associations": {
+    "_comment_html": "将 .html 文件也识别为 Jinja 模板",
+    "*.html": "jinja-html"
+  },
+  "markdown.extension.list.toggle.candidate-markers": [
+    "-",
+    "*",
+    "+",
+    "1.",
+    "1)"
+  ],
+  "markdown.extension.toc.levels": "2..6",
+  "markdown-preview-enhanced.mathRenderingOption": "None",
+  "editor.renderWhitespace": "all",
+  "python.analysis.typeCheckingMode": "standard",
+
+  // 让 Run and Debug 与测试面板直接使用项目自带的虚拟环境
+  "python.defaultInterpreterPath": "${workspaceFolder}/venv/bin/python",
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["tests"],
+  "python.testing.unittestEnabled": false,
+
+  // 与 pyproject.toml 中的 ruff 配置保持一致
+  "ruff.lineLength": 88
+}
