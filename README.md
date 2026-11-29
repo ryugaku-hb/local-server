@@ -46,7 +46,7 @@ local-server/
 │   │   ├── routes.py               # 蓝图定义 + 视图（/bbs/...）
 │   │   ├── handlers.py             # 取参数、调业务、翻成 flash 反馈
 │   │   ├── service.py              # 字段校验、长度上限、默认署名、发帖流程
-│   │   ├── repository.py           # posts.json 读写、线程锁、损坏备份、原子写入
+│   │   ├── repository.py           # SQLite 读写、分页查询、旧 JSON 导入
 │   │   ├── models.py               # Post 数据类（to_dict / from_dict）
 │   │   ├── static/                 # 模块自带 css / js
 │   │   └── templates/bbs/          # 模块独立模板
@@ -64,7 +64,7 @@ local-server/
 │
 ├── data/                   # 运行时数据（已 ignore，不进版本库；备份只需拷它）
 │   ├── uploads/            # 用户上传的文件（不可再生）
-│   ├── bbs/posts.json      # 帖子数据
+│   ├── bbs/posts.db        # 帖子数据库（SQLite）
 │   └── logs/app.log        # 运行日志（可再生，1MB 滚动保留 3 份）
 │
 ├── .github/workflows/      # CI（ruff + pytest）
@@ -86,7 +86,7 @@ local-server/
 | `FLASK_MAX_CONTENT_LENGTH` | `500 * 1024 * 1024` | 单次请求体上限（字节）。设置后同样跳过询问              |
 | `FLASK_SECRET_KEY`       | 随机生成             | 会话密钥。不设置时每次重启都会变，flash 消息与登录态会失效 |
 | `UPLOAD_FOLDER`          | `data/uploads`       | 上传文件目录，默认锚定项目根                             |
-| `BBS_DATA_FILE`          | `data/bbs/posts.json` | 帖子数据文件，默认锚定项目根                            |
+| `BBS_DB_FILE`            | `data/bbs/posts.db`  | 帖子数据库文件，默认锚定项目根                          |
 | `LOG_FILE`               | `data/logs/app.log`  | 日志文件。单文件 1 MB，保留 3 份历史                     |
 
 ### 数据在哪、怎么备份
@@ -96,15 +96,23 @@ local-server/
 ```text
 data/
 ├── uploads/        # 上传的文件（不可再生，最重要）
-├── bbs/posts.json  # 帖子
+├── bbs/posts.db    # 帖子（SQLite）
 └── logs/app.log    # 日志（可再生，删了会自动重建）
 ```
 
-备份或换机器，**只拷 `data/` 就够了**；它不进版本库，也不会被 `git clean` 清掉。默认路径锚定在项目根，从任何目录启动都写回同一处；想放到外置盘，用环境变量覆盖 `UPLOAD_FOLDER` / `BBS_DATA_FILE` / `LOG_FILE` 即可。
+备份或换机器，**只拷 `data/` 就够了**；它不进版本库，也不会被 `git clean` 清掉。默认路径锚定在项目根，从任何目录启动都写回同一处；想放到外置盘，用环境变量覆盖 `UPLOAD_FOLDER` / `BBS_DB_FILE` / `LOG_FILE` 即可。
 
 ### 出错时看哪里
 
 带状态码的错误页（404 / 413 / 500）都会写进 `data/logs/app.log`，格式是 `时间 级别 模块: 消息`。上传报「超过上限」、页面报「服务器出错了」时，先看这个文件最后几行；文件滚满后会自动存成 `app.log.1`、`app.log.2`。
+
+### 帖子存在哪
+
+帖子存在 `data/bbs/posts.db`（SQLite 单文件），发帖、删帖都是单行事务，列表按 `created_at` 倒序、每页 10 条，`?page=N` 翻页（越界或非法页码会自动夹到合法范围）。
+
+如果历史上用过 `posts.json`：首次启动时若库里还没有帖子、而 `data/bbs/posts.json` 存在，会自动导入全部记录，然后把原文件改名为 `posts.json.migrated-<时间戳>` 留档（不会删除，确认无误后可自行清理）。
+
+备份时不用停服务，`sqlite3 data/bbs/posts.db ".backup data/bbs/posts.backup.db"` 就能拿到一致快照。
 
 ### 上传时的同名文件
 
