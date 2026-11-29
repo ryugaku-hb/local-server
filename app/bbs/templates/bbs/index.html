@@ -5,7 +5,7 @@
 {% endblock title %}
 
 {% block extra_css %}
-{# BBS 页只补列表密度与折叠，控件样式交给 Pico #}
+{# BBS 页只补列表密度与折叠，其余交给 Pico 与全站样式 #}
 <link rel="stylesheet" href="{{ url_for('bbs.static', filename='css/styles.css') }}" />
 {% endblock extra_css %}
 
@@ -14,32 +14,39 @@
 
     {% include "_flash_messages.html" %}
 
-    <hgroup>
+    <header class="page-head">
         <h1>留言板</h1>
         <p>同一个局域网里的设备都能看到这里的帖子。</p>
-    </hgroup>
+    </header>
 
     {# 发帖区常驻列表上方，两行输入即可发布，不占整屏 #}
     {% include "bbs/_new_post_form.html" %}
 
-    {# 列表头：总数、页码与翻页同一行 #}
-    <div class="list-header">
-        <span class="muted">
-            共 {{ total }} 条{% if pages > 1 %} · 第 {{ page }} / {{ pages }} 页{% endif %}
-        </span>
+    <section class="card post-card">
+        <div class="card-header">
+            <h2>最近的帖子</h2>
+            <span class="muted">
+                共 {{ total }} 条{% if pages > 1 %} · 第 {{ page }} / {{ pages }} 页{% endif %}
+            </span>
+        </div>
+
+        {% include "bbs/_post_list.html" %}
+
         {% if pages > 1 %}
         <nav class="pager" aria-label="帖子分页">
             {% if page > 1 %}
             <a class="pager-link" href="{{ url_for('bbs.index', page=page - 1) }}">← 上一页</a>
+            {% else %}
+            <span class="pager-link is-disabled">← 上一页</span>
             {% endif %}
             {% if page < pages %}
             <a class="pager-link" href="{{ url_for('bbs.index', page=page + 1) }}">下一页 →</a>
+            {% else %}
+            <span class="pager-link is-disabled">下一页 →</span>
             {% endif %}
         </nav>
         {% endif %}
-    </div>
-
-    {% include "bbs/_post_list.html" %}
+    </section>
 
 </div>
 {% endblock content %}

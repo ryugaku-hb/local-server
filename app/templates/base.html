@@ -25,16 +25,15 @@
 </head>
 
 <body>
-    {# Pico 的导航：左右两组 ul，容器限制在正文宽度内 #}
-    <header class="container">
-        <nav>
-            <ul>
-                <li>
-                    <a class="contrast" href="{{ url_for('file.index') }}"><strong>本地服务器</strong></a>
-                </li>
-            </ul>
-            <ul>
-                {# aria-current="page" 是 Pico 的高亮约定，替代原来的 .active 类 #}
+    {# 顶栏：左侧品牌，右侧胶囊式导航；sticky + 半透明底，滚动时不打断视线 #}
+    <header class="app-nav">
+        <div class="app-nav-inner">
+            <a class="brand" href="{{ url_for('file.index') }}">
+                <span class="brand-mark" aria-hidden="true">L</span>
+                <span>本地服务器</span>
+            </a>
+            <ul class="nav-links">
+                {# aria-current="page" 表示当前页，供样式与读屏器识别 #}
                 <li>
                     <a href="{{ url_for('file.index') }}"
                         {% if (request.endpoint or '').startswith('file.') %}aria-current="page"{% endif %}>文件管理</a>
@@ -44,10 +43,10 @@
                         {% if (request.endpoint or '').startswith('bbs.') %}aria-current="page"{% endif %}>留言板</a>
                 </li>
             </ul>
-        </nav>
+        </div>
     </header>
 
-    <main class="container">
+    <main class="page container">
         {% block content %}
         {% endblock content %}
     </main>

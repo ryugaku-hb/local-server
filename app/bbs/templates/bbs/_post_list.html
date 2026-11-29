@@ -1,4 +1,4 @@
-{# 帖子列表：分隔线列表而不是卡片，一屏能看更多条 #}
+{# 帖子列表：分隔线列表，一屏能看更多条 #}
 <div class="post-list">
 
     {% for post in posts %}
@@ -6,7 +6,7 @@
 
         {# 标题与删除按钮同一行；删除是次要操作，桌面端 hover 才显现 #}
         <div class="post-head">
-            <h2 class="post-title">{{ post.title }}</h2>
+            <h3 class="post-title">{{ post.title }}</h3>
             <form action="{{ url_for('bbs.delete_post', post_id=post.id) }}" method="post" class="post-actions"
                 onsubmit="return confirm('确定删除这条帖子？删除后无法恢复。');">
                 <button type="submit" class="post-delete">删除</button>
@@ -15,7 +15,7 @@
 
         {# 元信息：署名 · 时间 · 来源 #}
         <p class="post-meta">
-            {{ post.author or '匿名用户' }}
+            <span class="post-author">{{ post.author or '匿名用户' }}</span>
             <span class="dot">·</span>{{ post.timestamp }}
             {% if post.ip %}<span class="dot">·</span>{{ post.ip }}{% endif %}
         </p>

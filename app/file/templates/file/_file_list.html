@@ -1,34 +1,39 @@
-{# 文件列表：表格比卡片列表更适合「文件名 / 大小 / 操作」三列信息 #}
-<h2>可供下载的文件</h2>
+{# 文件卡片：表格式布局更适合「文件名 / 大小 / 操作」三列 #}
+<section class="card">
+    <div class="card-header">
+        <h2>可供下载的文件</h2>
+        {% if files %}<span class="muted">共 {{ files | length }} 个</span>{% endif %}
+    </div>
 
-{% if files %}
-<table class="file-table" role="grid">
-    <thead>
-        <tr>
-            <th scope="col">文件名</th>
-            <th scope="col">大小</th>
-            <th scope="col">操作</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for filename in files %}
-        <tr>
-            <td>
-                {# 文件名过长时省略显示，完整名字在 title 里可悬停查看 #}
-                <a href="{{ url_for('file.download', filename=filename) }}" class="truncate"
-                    title="{{ filename }}">{{ filename }}</a>
-            </td>
-            <td>{{ get_file_size(filename) }}</td>
-            <td>
-                <form method="post" action="{{ url_for('file.delete', filename=filename) }}">
-                    <button type="submit" class="compact outline secondary"
-                        onclick="return confirm('确定要删除此文件吗？')">删除</button>
-                </form>
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-{% else %}
-<p class="empty">还没有文件，选择文件后点「上传」即可。</p>
-{% endif %}
+    {% if files %}
+    <table class="file-table">
+        <thead>
+            <tr>
+                <th scope="col">文件名</th>
+                <th scope="col">大小</th>
+                <th scope="col">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for filename in files %}
+            <tr>
+                <td>
+                    {# 文件名过长时省略显示，完整名字放在 title 里 #}
+                    <a href="{{ url_for('file.download', filename=filename) }}" class="file-name"
+                        title="{{ filename }}">{{ filename }}</a>
+                </td>
+                <td>{{ get_file_size(filename) }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('file.delete', filename=filename) }}">
+                        <button type="submit" class="compact danger-ghost"
+                            onclick="return confirm('确定要删除此文件吗？')">删除</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="empty">还没有文件，选择文件后点「上传」即可。</p>
+    {% endif %}
+</section>

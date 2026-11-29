@@ -8,13 +8,10 @@
 
 {% include "_flash_messages.html" %}
 
-{#
-hgroup: Pico 的「标题 + 副标题」组合，副标题自动弱化、行距收紧
-#}
-<hgroup>
+<header class="page-head">
     <h1>上传和下载文件</h1>
     <p>本机与同一局域网内的设备都可以在这里上传、下载和删除文件。</p>
-</hgroup>
+</header>
 
 {% include "file/_upload_form.html" %}
 

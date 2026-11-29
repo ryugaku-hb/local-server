@@ -1,20 +1,19 @@
-/* BBS 页样式：控件由 Pico 提供，这里只管列表密度、折叠与分页 */
+/* 留言板样式：卡片内部的分隔线列表、折叠正文、分页胶囊 */
 
-.bbs-wrap {
-  max-width: 780px;
-  margin: 0 auto;
+/* 发帖卡片：与列表卡片保持同一套卡片风格 */
+.compose-card .card-header {
+  margin-bottom: 0.75rem;
 }
 
-/* ---------- 发帖区 ---------- */
-
 .compose {
-  margin-bottom: 0;
+  margin: 0;
 }
 
 /* 标题与署名一行：署名固定宽度，标题吃掉剩余 */
 .compose-row {
   display: flex;
   gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .compose-row input:first-child {
@@ -28,6 +27,7 @@
 .compose textarea {
   resize: vertical;
   min-height: 4.5rem;
+  margin-bottom: 0.75rem;
   font-family: inherit;
 }
 
@@ -38,47 +38,26 @@
   gap: 0.75rem;
 }
 
-/* 提示文字占满左侧，按钮保持内容宽度，避免整行被按钮吃掉 */
-.compose-footer .muted {
-  flex: 1 1 auto;
+/* ---------- 帖子列表 ---------- */
+
+.post-list {
+  margin: 0 -0.5rem;
 }
 
-.compose-footer button {
-  flex: 0 0 auto;
-  width: auto;
-}
-
-/* ---------- 列表头 ---------- */
-
-.list-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 1.5rem 0 0;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--pico-border-color);
-}
-
-.pager {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-.pager-link {
-  font-size: 0.8125rem;
-  text-decoration: none;
-}
-
-.pager-link:hover {
-  text-decoration: underline;
-}
-
-/* ---------- 帖子条目 ---------- */
-
+/* 每条之间用极淡的线分隔，hover 时整行轻微泛底 */
 .post-item {
-  padding: 1rem 0 0.85rem;
-  border-bottom: 1px solid var(--pico-border-color);
+  padding: 0.85rem 0.5rem;
+  border-bottom: 1px solid #eff1f5;
+  border-radius: 0.5rem;
+  transition: background-color 0.12s ease;
+}
+
+.post-item:hover {
+  background-color: #fafbfd;
+}
+
+.post-item:last-child {
+  border-bottom: 0;
 }
 
 .post-head {
@@ -90,9 +69,10 @@
 
 .post-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
   word-break: break-word;
 }
 
@@ -112,18 +92,22 @@
 .post-delete {
   width: auto;
   margin: 0;
-  padding: 0 0.25rem;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--pico-del-color);
+  padding: 0.15rem 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #6b7280;
   background: none;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
   box-shadow: none;
   cursor: pointer;
 }
 
-.post-delete:hover {
-  text-decoration: underline;
+.post-delete:hover,
+.post-delete:focus {
+  color: #dc2626;
+  background-color: #fef2f2;
+  border-color: #fecaca;
 }
 
 @media (hover: none) {
@@ -132,14 +116,26 @@
   }
 }
 
+/* 元信息：署名稍重，时间与来源用等宽数字 */
 .post-meta {
-  margin: 0.25rem 0 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.3rem 0 0.55rem;
   font-size: 0.8125rem;
-  color: var(--pico-muted-color);
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.post-author {
+  color: #374151;
+  font-weight: 500;
 }
 
 .post-meta .dot {
-  margin: 0 0.4rem;
+  margin: 0 0.15rem;
+  color: #c7cbd4;
 }
 
 /* 正文保留用户输入的换行与空格 */
@@ -148,6 +144,7 @@
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: #1f2937;
 }
 
 /* 超长内容先折叠，由 JS 补「展开全文」按钮 */
@@ -160,7 +157,7 @@
 
 .post-expand {
   width: auto;
-  margin: 0.25rem 0 0;
+  margin: 0.3rem 0 0;
   padding: 0;
   font-size: 0.8125rem;
   color: var(--pico-primary);
@@ -172,4 +169,49 @@
 
 .post-expand:hover {
   text-decoration: underline;
+}
+
+/* ---------- 分页 ---------- */
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #eff1f5;
+}
+
+.pager-link {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8125rem;
+  color: var(--pico-primary);
+  text-decoration: none;
+  border: 1px solid #e6e8ee;
+  border-radius: 999px;
+}
+
+.pager-link:hover {
+  background-color: #f7f7ff;
+  border-color: #c7c2fb;
+}
+
+/* 到头时保留位置但不可点，避免布局跳动 */
+.pager-link.is-disabled {
+  color: #b3b8c2;
+  border-color: #eff1f5;
+  pointer-events: none;
+}
+
+/* 窄屏：标题与署名竖排，避免输入框被压到看不见 */
+@media (max-width: 560px) {
+  .compose-row {
+    flex-direction: column;
+  }
+
+  .compose-row input:last-child {
+    flex: 1 1 auto;
+  }
 }

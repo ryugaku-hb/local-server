@@ -1,16 +1,21 @@
-{# 上传表单：Pico 自带文件输入与按钮样式，不需要额外的框架类 #}
-<form method="post" action="{{ url_for('file.upload') }}" enctype="multipart/form-data">
+{# 上传卡片：虚线选区 + 底部一行「上限提示 / 上传按钮」 #}
+<section class="card">
+    <div class="card-header">
+        <h2>上传文件</h2>
+    </div>
 
-    <label for="fileInput">选择文件</label>
-    <input type="file" name="files" id="fileInput" multiple required />
+    <form method="post" action="{{ url_for('file.upload') }}" enctype="multipart/form-data" class="upload-form">
 
-    {# 上限提示：来自 app/__init__.py 的 context processor，避免传完才发现超限 #}
-    {% if max_upload_label %}
-    <p class="muted">
-        单次上传总大小上限 {{ max_upload_label }}（服务端限制，超限会直接返回 413）。
-    </p>
-    {% endif %}
+        <label for="fileInput" class="visually-hidden">选择文件</label>
+        <input type="file" name="files" id="fileInput" multiple required />
 
-    <button type="submit" class="inline">上传</button>
+        <div class="upload-actions">
+            {# 上限提示：来自 app/__init__.py 的 context processor，避免传完才发现超限 #}
+            <span class="muted">
+                {% if max_upload_label %}单次上传总大小上限 {{ max_upload_label }}{% else %}支持多选文件{% endif %}
+            </span>
+            <button type="submit" class="inline">上传</button>
+        </div>
 
-</form>
+    </form>
+</section>
