@@ -19,8 +19,15 @@ secret_key_str: str | None = os.getenv("FLASK_SECRET_KEY")
 SECRET_KEY: bytes = secret_key_str.encode("utf-8") if secret_key_str else os.urandom(32)
 
 # 调试模式
-# 启用时显示详细错误信息和自动重载，生产环境应禁用
-DEBUG: bool = os.getenv("FLASK_DEBUG", "True").lower() == "true"
+# 默认关闭。开启后 Werkzeug 会提供一个交互式调试器，可查看源码与调用栈，
+# 因此绝不能在对外监听的地址上同时开启（见下方 HOST 与 Config.validate 的检查）
+DEBUG: bool = os.getenv("FLASK_DEBUG", "False").lower() == "true"
+
+# 监听地址
+# 默认只监听本机回环地址，只有本机可访问。
+# 需要同一局域网内其它设备访问时，显式设置 FLASK_HOST=0.0.0.0，
+# 并保持 FLASK_DEBUG=false，否则调试器会暴露给局域网内所有人。
+HOST: str = os.getenv("FLASK_HOST", "127.0.0.1")
 
 # fmt: off
 # 允许上传的文件扩展名 (白名单)

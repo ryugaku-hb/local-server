@@ -41,6 +41,47 @@ def allowed_file(filename: str) -> bool:
     return extension in Config.ALLOWED_EXTENSIONS
 
 
+def resolve_upload_path(filename: str) -> str:
+    """校验文件名并返回上传目录内的绝对路径。
+
+    所有涉及上传目录的路径拼接都必须经过这里，避免路径穿越：
+    用户提交的文件名可能带 ``..``、``/``、``\\\\``，直接交给
+    ``os.path.join`` 会跳出上传目录，导致读取或删除任意文件。
+
+    校验分两层：
+    1. 字面量检查：拒绝空名、绝对路径，以及包含 ``..`` / ``/`` / ``\\\\`` 的名字；
+    2. 结果校验：拼接并规范化后，确认父目录仍然是上传目录本身
+       （防止通过符号链接或平台差异绕过第一层）。
+
+    Args:
+        filename (str): 待校验的文件名，例如 "data.pdf"。
+
+    Returns:
+        str: 上传目录内的绝对路径。
+
+    Raises:
+        ValueError: 文件名为空或包含非法字符、拼接后超出上传目录时抛出。
+
+    Examples:
+        >>> resolve_upload_path("report.pdf")  # doctest: +SKIP
+        '/path/to/cache/file/uploads/report.pdf'
+    """
+    if not filename or filename.strip() == "":
+        raise ValueError("文件名无效。")
+
+    if os.path.isabs(filename) or ".." in filename or "/" in filename or "\\" in filename:
+        raise ValueError("文件名包含非法字符。")
+
+    upload_root = os.path.abspath(Config.UPLOAD_FOLDER)
+    target = os.path.abspath(os.path.join(upload_root, filename))
+
+    # 规范化之后父目录必须仍是上传目录，否则说明已经跑出去了
+    if os.path.dirname(target) != upload_root:
+        raise ValueError("文件路径超出上传目录。")
+
+    return target
+
+
 def is_file_exists(filename: str) -> bool:
     """检查上传目录中是否已存在指定文件。
 
@@ -52,13 +93,16 @@ def is_file_exists(filename: str) -> bool:
 
     Returns:
         bool: 如果文件存在，返回 True；否则返回 False。
+              文件名为空或包含非法字符时同样返回 False。
 
     Note:
         此函数不检查文件是否可读或可写，只检查存在性。
     """
-    file_path = os.path.join(
-        Config.UPLOAD_FOLDER, filename
-    )  # os.path.join(path, *paths) 将多个路径组合成一个路径字符串
+    try:
+        file_path = resolve_upload_path(filename)
+    except ValueError:
+        return False
+
     return os.path.exists(file_path)  # os.path.exists(path) 检查指定路径是否存在
 
 
@@ -95,7 +139,10 @@ def get_file_size(filename: str) -> str:
         >>> get_file_size("large.mp4")
         '45.67 MB'
     """
-    file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
+    try:
+        file_path = resolve_upload_path(filename)
+    except ValueError:
+        return "文件不存在。"
 
     # 检查文件是否存在
     if not os.path.exists(file_path):

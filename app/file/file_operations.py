@@ -21,7 +21,7 @@ from werkzeug.datastructures import FileStorage
 
 from app.config import Config
 
-from .utils import is_file_exists
+from .utils import is_file_exists, resolve_upload_path
 
 # ==============================================================================
 # 数据类定义
@@ -93,11 +93,11 @@ def save_file(file: FileStorage) -> SaveResult:
             success=False, error="文件名无效。", filename=filename or ""
         )
 
-    # 检查文件名安全性，防止路径遍历攻击
-    if ".." in filename or "/" in filename or "\\" in filename:
-        return SaveResult(
-            success=False, error="文件名包含非法字符。", filename=filename
-        )
+    # 校验文件名并解析出上传目录内的绝对路径，防止路径遍历攻击
+    try:
+        target_path = resolve_upload_path(filename)
+    except ValueError as e:
+        return SaveResult(success=False, error=str(e), filename=filename)
 
     # 检查上传目录中是否已存在同名文件
     if is_file_exists(filename):
@@ -110,7 +110,7 @@ def save_file(file: FileStorage) -> SaveResult:
     # 尝试保存文件
     try:
         file.save(
-            Config.get_upload_path(filename)
+            target_path
         )  # save(destination): 将上传的文件保存到指定路径
         return SaveResult(success=True, filename=filename)
     except Exception as e:
@@ -136,8 +136,11 @@ def download_file(filename: str) -> Response:
     Raises:
         HTTPException: 如果文件不存在，抛出 404 错误。
     """
-    file_path = os.path.join(Config.UPLOAD_FOLDER, filename)
-    print(f"Preparing to download {file_path}. Upload folder: {Config.UPLOAD_FOLDER}.")
+    # 校验文件名并解析路径：非法名字直接返回 400，不进入文件查找
+    try:
+        file_path = resolve_upload_path(filename)
+    except ValueError as e:
+        abort(400, description=str(e))
 
     # 检查文件是否存在
     if not os.path.exists(file_path):  # os.path.exists(path) 检查指定路径是否存在
@@ -166,7 +169,11 @@ def delete_file(filename: str) -> DeleteResult:
     Note:
         删除操作不可逆，请谨慎使用。
     """
-    file_path = Config.get_upload_path(filename)
+    # 校验文件名并解析路径，非法名字直接返回失败，不触碰文件系统
+    try:
+        file_path = resolve_upload_path(filename)
+    except ValueError as e:
+        return DeleteResult(success=False, filename=filename, error=str(e))
 
     try:
         # 检查文件是否存在

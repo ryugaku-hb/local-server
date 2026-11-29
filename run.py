@@ -24,7 +24,7 @@ if __name__ == "__main__":
     app = create_app(config)
 
     # 启动 Flask 服务器
-    # - debug: 根据配置启用调试模式
-    # - host: 监听所有网络接口 (0.0.0.0)
+    # - debug: 根据配置启用调试模式（默认关闭，开启后会暴露 Werkzeug 调试器）
+    # - host: 监听地址，默认 127.0.0.1（仅本机）；要用局域网共享则设置 FLASK_HOST=0.0.0.0
     # - port: 使用获取的端口号
-    app.run(debug=config.DEBUG, host="0.0.0.0", port=port)
+    app.run(debug=config.DEBUG, host=config.HOST, port=port)
