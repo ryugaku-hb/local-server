@@ -16,6 +16,10 @@
   const title = document.getElementById("dropzone-title");
   const submit = document.getElementById("upload-submit");
   const warn = document.getElementById("format-warn");
+  const progress = document.getElementById("upload-progress");
+  const progressBar = document.getElementById("upload-progress-bar");
+  const progressText = document.getElementById("upload-progress-text");
+  const progressTrack = progress ? progress.querySelector(".upload-progress-track") : null;
   const maxBytes = Number(form.dataset.maxBytes || 0);
   // 与后端 ALLOWED_EXTENSIONS 同源，由模板写进 data-allowed
   const allowed = new Set((form.dataset.allowed || "").split(",").filter(Boolean));
@@ -196,15 +200,134 @@
     });
   }
 
+  /** 更新进度条与百分比；0~1 之外的输入会被夹住 */
+  function setProgress(ratio) {
+    if (!progress) return;
+    const percent = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+    progress.hidden = false;
+    progressBar.style.width = `${percent}%`;
+    progressText.textContent = `${percent}%`;
+    if (progressTrack) progressTrack.setAttribute("aria-valuenow", String(percent));
+  }
+
+  /** 把提交按钮恢复成可再次点击的常态 */
+  function resetSubmit() {
+    submit.textContent = "上传";
+    submit.classList.remove("is-busy");
+    submit.disabled = picked.length === 0;
+  }
+
+  /** 用返回的文件区片段就地替换列表，保留页面位置 */
+  function replaceFileArea(html) {
+    const holder = document.createElement("div");
+    holder.innerHTML = html;
+    const fresh = holder.querySelector("#file-area");
+    const current = document.getElementById("file-area");
+    if (!fresh || !current) {
+      window.location.reload();
+      return;
+    }
+    fresh.classList.add("anim-swap");
+    current.replaceWith(fresh);
+  }
+
+  /** 失败时原地提示：保留已选清单，用户可以直接重试 */
+  function failUpload(message) {
+    if (progress) {
+      progress.hidden = false;
+      progress.classList.add("is-error");
+      progressText.textContent = "失败";
+    }
+    if (window.showToast) window.showToast("danger", message);
+  }
+
+  /**
+   * 用 XHR 提交，才能拿到上传进度。
+   *
+   * 服务端在收到 X-Requested-With: fetch 时回 JSON（文案 + 文件区片段），
+   * 这里就地替换列表并弹浮层，不整页刷新，也不打断滚动位置。
+   */
+  function uploadWithProgress() {
+    const xhr = new XMLHttpRequest();
+    const data = new FormData(form);
+
+    xhr.open("POST", form.action, true);
+    xhr.setRequestHeader("X-Requested-With", "fetch");
+
+    submit.disabled = true;
+    submit.textContent = "上传中…";
+    submit.classList.add("is-busy");
+    if (progress) {
+      progress.classList.remove("is-error", "is-done");
+      setProgress(0);
+    }
+
+    xhr.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) setProgress(event.loaded / event.total);
+    });
+
+    xhr.addEventListener("load", () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        let payload = {};
+        try {
+          payload = JSON.parse(xhr.responseText);
+        } catch (error) {
+          console.warn(error);
+          failUpload("上传已完成，但服务器返回无法识别");
+          resetSubmit();
+          return;
+        }
+
+        setProgress(1);
+        if (progress) progress.classList.add("is-done");
+        if (payload.files_html) replaceFileArea(payload.files_html);
+        if (window.showToast) {
+          window.showToast(payload.category || "success", payload.message || "上传完成");
+        }
+
+        // 清空已选清单，面板保持展开，方便继续传下一批
+        picked.length = 0;
+        syncInput();
+        render();
+        resetSubmit();
+
+        window.setTimeout(() => {
+          if (!progress) return;
+          progress.hidden = true;
+          progress.classList.remove("is-done");
+          progressBar.style.width = "0";
+          progressText.textContent = "0%";
+        }, 600);
+        return;
+      }
+
+      const tooLarge = xhr.status === 413;
+      const limit = maxBytes ? formatSize(maxBytes) : "";
+      failUpload(
+        tooLarge
+          ? `超过单次上传上限${limit ? "（" + limit + "）" : ""}，请分批上传`
+          : `上传失败（HTTP ${xhr.status}），请重试`,
+      );
+      resetSubmit();
+    });
+
+    xhr.addEventListener("error", () => {
+      failUpload("网络中断，文件没有传完，请重试");
+      resetSubmit();
+    });
+
+    xhr.send(data);
+  }
+
   form.addEventListener("submit", (event) => {
     if (picked.length === 0) {
       event.preventDefault();
       return;
     }
-    // 提交后禁用，避免重复点击造成两次上传
-    submit.disabled = true;
-    submit.textContent = "上传中…";
-    submit.classList.add("is-busy");
+    // 有 XHR 时接管提交；没有 XHR 的老浏览器仍走原生表单
+    if (!window.XMLHttpRequest || !window.FormData) return;
+    event.preventDefault();
+    uploadWithProgress();
   });
 
   // 初始态：没有文件时按钮不可用

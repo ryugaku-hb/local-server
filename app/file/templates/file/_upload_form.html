@@ -48,6 +48,15 @@
                 {# 已选文件：由 upload-form.js 渲染，未选时保持 hidden #}
                 <ul class="selected-list" id="selected-list" hidden></ul>
 
+                {# 上传进度：XHR 上传时显示，普通提交（无 JS）时保持 hidden #}
+                <div class="upload-progress" id="upload-progress" hidden>
+                    <div class="upload-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0" aria-label="上传进度">
+                        <div class="upload-progress-bar" id="upload-progress-bar"></div>
+                    </div>
+                    <span class="upload-progress-text" id="upload-progress-text" aria-live="polite">0%</span>
+                </div>
+
                 <div class="upload-actions">
                     {# 上限提示：与格式提示同源，避免传完才发现超限 #}
                     <span class="muted" id="upload-hint" aria-live="polite">

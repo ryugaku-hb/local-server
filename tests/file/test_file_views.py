@@ -149,3 +149,39 @@ def test_file_list_sorts_newest_first(client, app):
 
     assert html.index("newer.txt") < html.index("older.txt")
     assert "最新上传在前" in html
+
+
+FRAGMENT_HEADERS = {"X-Requested-With": "fetch"}
+
+
+def test_upload_with_fetch_returns_json_and_files_fragment(client, app):
+    """XHR 上传回 JSON：一条汇总文案 + 最新文件区片段，且不留下 flash。"""
+    response = client.post(
+        "/file/upload",
+        data={"files": (io.BytesIO(b"inline"), "inline.txt")},
+        content_type="multipart/form-data",
+        headers=FRAGMENT_HEADERS,
+    )
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert "1 个文件上传成功" in payload["message"]
+    assert payload["category"] == "success"
+    assert 'id="file-area"' in payload["files_html"]
+    assert "inline.txt" in payload["files_html"]
+
+    with client.session_transaction() as session:
+        assert not session.get("_flashes")
+
+
+def test_upload_without_files_returns_json_error_for_fetch(client):
+    """局部刷新下没带文件字段，回 400 JSON 而不是重定向。"""
+    response = client.post(
+        "/file/upload",
+        data={},
+        content_type="multipart/form-data",
+        headers=FRAGMENT_HEADERS,
+    )
+
+    assert response.status_code == 400
+    assert "没有收到文件" in response.get_json()["error"]

@@ -503,6 +503,46 @@ button.selected-remove:focus {
   margin-top: 0.9rem;
 }
 
+/* 上传进度：细轨道 + 渐变填充，完成时转绿 */
+.upload-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.upload-progress-track {
+  height: 8px;
+  overflow: hidden;
+  background-color: #eef0f5;
+  border-radius: 999px;
+}
+
+.upload-progress-bar {
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #6366f1, #4f46e5);
+  border-radius: 999px;
+  transition: width 0.18s ease, background-color 0.2s ease;
+}
+
+.upload-progress.is-done .upload-progress-bar {
+  background: #16a34a;
+}
+
+.upload-progress.is-error .upload-progress-bar {
+  background: #dc2626;
+}
+
+.upload-progress-text {
+  min-width: 4.5rem;
+  font-size: 0.78rem;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* 超出单次上限：提示转红，按钮由脚本禁用 */
 .upload-actions .is-over {
   color: #dc2626;

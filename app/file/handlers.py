@@ -10,7 +10,7 @@
 所有函数都使用 Flask 的 flash 消息提供用户反馈，并进行适当的输入验证。
 """
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response as BaseResponse
 
 from .file_operations import save_file
@@ -56,6 +56,14 @@ def file_list_fragment() -> str:
     )
 
 
+def _upload_failed(message: str, category: str = "warning") -> BaseResponse:
+    """上传失败的统一出口：局部刷新回 JSON，普通提交走 flash + 重定向。"""
+    if request.headers.get(FRAGMENT_HEADER) == "fetch":
+        return jsonify({"error": message, "message": message, "category": category}), 400
+    flash(message=message, category=category)
+    return redirect(request.url)
+
+
 def upload_handler() -> BaseResponse:
     """文件上传处理函数
 
@@ -96,10 +104,7 @@ def upload_handler() -> BaseResponse:
     # 检查请求中是否包含文件字段
     if "files" not in request.files:
         # 没有文件字段，提示用户选择文件
-        flash(
-            message="没有收到文件，请重新选择后上传。", category="warning"
-        )  # flash(message, category): 在下一个请求中显示消息，category 用于区分消息类型
-        return redirect(request.url)
+        return _upload_failed("没有收到文件，请重新选择后上传。")
 
     # 获取上传的文件对象列表
     files = request.files.getlist("files")
@@ -107,8 +112,7 @@ def upload_handler() -> BaseResponse:
     # 检查用户是否选择了文件
     if not files or all(file.filename == "" for file in files):
         # 没有选择文件，提示用户
-        flash(message="还没有选择文件，请先选择要上传的文件。", category="warning")
-        return redirect(request.url)
+        return _upload_failed("还没有选择文件，请先选择要上传的文件。")
 
     # 初始化结果计数
     # 分类收集结果，循环里不再逐条 flash（否则上传 10 个文件会弹 11 条消息）
@@ -134,8 +138,18 @@ def upload_handler() -> BaseResponse:
 
     # 只发一条汇总消息
     message, category = _summarize_upload(succeeded, failed, rejected, renamed)
-    flash(message=message, category=category)
 
+    if request.headers.get(FRAGMENT_HEADER) == "fetch":
+        # XHR 上传：回文案 + 最新的文件区片段，前端就地替换、页面不跳不滚
+        return jsonify(
+            {
+                "message": message,
+                "category": category,
+                "files_html": file_list_fragment(),
+            }
+        )
+
+    flash(message=message, category=category)
     return redirect(url_for("file.index"))
 
 
