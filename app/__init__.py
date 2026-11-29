@@ -13,8 +13,9 @@ Flask 应用工厂模块
 
 from flask import Flask, redirect, url_for
 
-from .config import Config
 from .bbs import bbs_bp
+from .bbs.models import PostModel
+from .config import Config
 from .file import file_bp
 
 
@@ -35,6 +36,10 @@ def create_app(config: type[Config]) -> Flask:
 
     # 从配置类加载配置项到应用配置中
     app.config.from_object(config)
+
+    # 帖子模型挂在应用扩展上，由工厂统一构造：
+    # 避免模块级单例在 import 时就读盘，也便于测试替换数据文件路径。
+    app.extensions["post_model"] = PostModel(app.config["BBS_DATA_FILE"])
 
     # 注册功能模块的蓝图
     app.register_blueprint(file_bp)  # 文件上传/下载模块

@@ -9,15 +9,52 @@ BBS 模块处理函数
 所有函数都使用适当的输入验证和错误处理。
 """
 
+import logging
 from typing import Union
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import current_app, flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response as BaseResponse
 
 from .models import PostModel
 
-# 初始化帖子模型
-post_model = PostModel()
+logger = logging.getLogger(__name__)
+
+
+def _get_post_model() -> PostModel:
+    """从应用扩展中取出帖子模型实例（由 create_app 统一构造）。
+
+    不使用模块级单例：模块级实例会在 import 时读盘、阻碍测试替换数据文件，
+    且调试模式下主/子进程各持一份内存副本，会互相覆盖写入。
+    """
+    return current_app.extensions["post_model"]
+
+
+# 发帖字段长度上限
+MAX_TITLE_CHARS = 200
+MAX_CONTENT_CHARS = 5000
+MAX_AUTHOR_CHARS = 50
+
+
+def _validate_post_input(title: str, content: str, author: str) -> str | None:
+    """校验发帖字段。
+
+    Args:
+        title (str): 帖子标题。
+        content (str): 帖子内容。
+        author (str): 作者名称。
+
+    Returns:
+        str | None: 校验失败时返回提示文案；全部合法时返回 None。
+    """
+    if not title or not content:
+        return "标题和内容不能为空"
+    if len(title) > MAX_TITLE_CHARS:
+        return f"标题长度不能超过 {MAX_TITLE_CHARS} 个字符"
+    if len(content) > MAX_CONTENT_CHARS:
+        return f"内容长度不能超过 {MAX_CONTENT_CHARS} 个字符"
+    if len(author) > MAX_AUTHOR_CHARS:
+        return f"作者名称长度不能超过 {MAX_AUTHOR_CHARS} 个字符"
+    return None
 
 
 def index_page() -> str:
@@ -33,7 +70,7 @@ def index_page() -> str:
         TemplateNotFound: 如果模板文件不存在
     """
     try:
-        posts = post_model.get_all_posts()
+        posts = _get_post_model().get_all_posts()
         return render_template("bbs/index.html", posts=posts)
     except Exception as e:
         # 处理可能的数据库 / 文件读取错误
@@ -66,33 +103,18 @@ def new_post_handler() -> Union[str, BaseResponse]:
         author = request.form.get("author", "").strip()
         ip = request.remote_addr or "unknown"
 
-        # 输入验证
-        if not title or not content:
-            flash("标题和内容不能为空", "warning")
+        # 输入验证：四段重复的 if/flash/redirect 收敛成一次校验
+        error = _validate_post_input(title, content, author)
+        if error:
+            flash(error, "warning")
             return redirect(url_for("bbs.index"))
-
-        if len(title) > 200:
-            flash("标题长度不能超过 200 个字符", "warning")
-            return redirect(url_for("bbs.index"))
-
-        if len(content) > 5000:
-            flash("内容长度不能超过 5000 个字符", "warning")
-            return redirect(url_for("bbs.index"))
-
-        if len(author) > 50:
-            flash("作者名称长度不能超过 50 个字符", "warning")
-            return redirect(url_for("bbs.index"))
-
-        # 内容清理（基础的 XSS 防护）
-        title = title.replace("<", "&lt;").replace(">", "&gt;")
-        content = content.replace("<", "&lt;").replace(">", "&gt;")
-        author = author.replace("<", "&lt;").replace(">", "&gt;")
 
         # 设置默认作者
         if not author:
             author = "匿名用户"
 
         # 创建新帖子
+        post_model = _get_post_model()
         post_model.create_post(title, content, ip, author)
 
         # 检查是否为 AJAX 请求
@@ -108,18 +130,24 @@ def new_post_handler() -> Union[str, BaseResponse]:
             flash("帖子发布成功！", "success")
             return redirect(url_for("bbs.index"))
 
-    except Exception as e:
-        flash(f"发布帖子失败：{str(e)}", "danger")
+    except ValueError as e:
+        # 字段内容不合法属于可预期的业务错误
+        flash(f"发布帖子失败：{str(e)}", "warning")
+        return redirect(url_for("bbs.index"))
+    except Exception:
+        # 其余异常属于程序问题，记日志后给用户笼统提示
+        logger.exception("发布帖子时发生未预期错误")
+        flash("发布帖子失败：服务器内部错误", "danger")
         return redirect(url_for("bbs.index"))
 
 
-def delete_post_handler(post_index: int) -> BaseResponse:
+def delete_post_handler(post_id: str) -> BaseResponse:
     """帖子删除处理函数
 
-    删除指定索引的帖子，包含权限检查和错误处理。
+    按帖子 ID 删除，包含错误处理。
 
     Args:
-        post_index (int): 要删除的帖子索引（从最新帖子开始计数）
+        post_id (str): 要删除的帖子唯一标识
 
     Returns:
         BaseResponse: 重定向响应
@@ -129,17 +157,18 @@ def delete_post_handler(post_index: int) -> BaseResponse:
         生产环境应添加权限控制
     """
     try:
-        # 验证索引范围
-        if post_index < 0:
-            flash("无效的帖子索引", "warning")
-            return redirect(url_for("bbs.index"))
-
         # 执行删除操作
-        post_model.delete_post(post_index)
+        _get_post_model().delete_post(post_id)
 
         flash("帖子删除成功！", "success")
         return redirect(url_for("bbs.index"))
 
-    except Exception as e:
+    except ValueError as e:
+        # 帖子不存在属于可预期的业务错误，直接提示用户
         flash(f"删除帖子失败：{str(e)}", "danger")
+        return redirect(url_for("bbs.index"))
+    except Exception:
+        # 其余异常属于程序问题，记日志后再给用户一个笼统提示
+        logger.exception("删除帖子时发生未预期错误")
+        flash("删除帖子失败：服务器内部错误", "danger")
         return redirect(url_for("bbs.index"))

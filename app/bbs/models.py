@@ -9,12 +9,17 @@ BBS 模块数据模型
 """
 
 import json
+import logging
 import os
+import shutil
 import threading
 from datetime import datetime
 from typing import List
+from uuid import uuid4
 
 from app.config import Config
+
+logger = logging.getLogger(__name__)
 
 
 class Post:
@@ -31,6 +36,7 @@ class Post:
         ip: str,
         author: str,
         timestamp: str | None = None,
+        post_id: str | None = None,
     ):
         """初始化一个新的 Post 实例。
 
@@ -40,7 +46,10 @@ class Post:
             ip (str): 发布者 IP 地址。
             author (str): 作者名称。
             timestamp (str, optional): 帖子发布时间戳，格式 "YYYY-MM-DD HH:MM:SS"。 默认使用当前时间。
+            post_id (str, optional): 帖子唯一标识。新建时自动生成随机 ID；
+                从旧数据文件加载时按原值恢复，保证跨重启稳定。
         """
+        self.id = post_id or uuid4().hex
         self.title = title
         self.content = content
         self.ip = ip
@@ -51,9 +60,10 @@ class Post:
         """将帖子转换为字典格式，用于 JSON 序列化。
 
         Returns:
-            dict: 包含帖子的标题、内容、IP、作者和时间戳的字典。
+            dict: 包含帖子 ID、标题、内容、IP、作者和时间戳的字典。
         """
         return {
+            "id": self.id,
             "title": self.title,
             "content": self.content,
             "ip": self.ip,
@@ -91,6 +101,7 @@ class Post:
             ip=data["ip"],
             author=data["author"],
             timestamp=data.get("timestamp"),
+            post_id=data.get("id"),
         )
 
 
@@ -124,8 +135,11 @@ class PostModel:
     def _load_posts(self) -> None:
         """从 JSON 文件加载帖子数据。
 
-        如果文件不存在或损坏，使用空列表初始化。
+        如果文件不存在，使用空列表初始化；如果文件损坏，先备份一份再重置，
+        避免下一次写入把原本可能还能手工修复的数据覆盖掉。
         """
+        legacy_without_id = False
+
         # 检查帖子数据文件是否存在
         if os.path.exists(self._filepath):
             try:
@@ -134,15 +148,39 @@ class PostModel:
                     data = json.load(f)
                     # 将字典恢复为 Post 对象列表
                     self._posts = [Post.from_dict(d) for d in data]
+                    # 旧版本数据没有 id 字段，需要补发并回写（见下方）
+                    legacy_without_id = any(
+                        isinstance(d, dict) and not d.get("id") for d in data
+                    )
             # JSONDecodeError: JSON 格式损坏（文件被手动改坏、写入中断）
-            # KeyError: 字段缺失（结构不符合 Post.from_dict 要求）
-            except (json.JSONDecodeError, KeyError) as e:
-                # 文件损坏，重置为空列表
-                print(f"警告：帖子数据文件损坏，将重置为空列表。错误：{e}")
+            # KeyError / TypeError: 字段缺失或结构不是预期的字典
+            except (json.JSONDecodeError, KeyError, TypeError) as e:
+                backup_path = self._backup_corrupt_file()
+                logger.warning(
+                    "帖子数据文件损坏，已备份到 %s 并重置为空列表。错误：%s",
+                    backup_path,
+                    e,
+                )
                 self._posts = []
             # 兜底异常
             except Exception as e:
                 raise RuntimeError(f"加载帖子数据失败：{e}")
+
+        # 为旧数据补齐 ID 后立即落盘，否则每次重启都会重新生成一批新 ID
+        if legacy_without_id:
+            logger.info("检测到旧版帖子数据缺少 ID，正在补发并回写。")
+            self._save_posts()
+
+    def _backup_corrupt_file(self) -> str:
+        """把损坏的帖子数据文件复制一份带时间戳的副本。
+
+        Returns:
+            str: 备份文件路径。
+        """
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        backup_path = f"{self._filepath}.corrupt-{stamp}"
+        shutil.copy2(self._filepath, backup_path)
+        return backup_path
 
     def _save_posts(self) -> None:
         """将当前帖子列表保存到 JSON 文件中。
@@ -200,19 +238,22 @@ class PostModel:
             self._save_posts()
         return post
 
-    def delete_post(self, post_index: int) -> None:
-        """根据索引删除帖子（索引是倒序的，最新的为索引 0）。
+    def delete_post(self, post_id: str) -> None:
+        """按帖子 ID 删除。
+
+        ID 来自列表渲染时的实际数据，不依赖位置，因此并发增删时不会删错帖。
 
         Args:
-            post_index (int): 倒序索引位置的帖子编号。
+            post_id (str): 目标帖子的唯一标识。
 
         Raises:
-            IndexError: 如果索引超出范围。
+            ValueError: 找不到对应 ID 的帖子。
         """
         with self._lock:
-            real_index = len(self._posts) - 1 - post_index
-            if 0 <= real_index < len(self._posts):
-                self._posts.pop(real_index)
-                self._save_posts()
-            else:
-                raise IndexError("帖子索引超出范围")
+            for index, post in enumerate(self._posts):
+                if post.id == post_id:
+                    self._posts.pop(index)
+                    self._save_posts()
+                    return
+
+            raise ValueError("帖子不存在或已被删除")

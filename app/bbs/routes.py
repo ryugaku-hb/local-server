@@ -31,13 +31,13 @@ def new_post():
     return new_post_handler()
 
 
-@bbs_bp.route("/delete/<int:post_index>", methods=["POST"])
-def delete_post(post_index: int):
+@bbs_bp.route("/delete/<post_id>", methods=["POST"])
+def delete_post(post_id: str):
     """帖子删除路由
 
-    删除指定索引的帖子，需要 POST 请求确认。
+    删除指定帖子，需要 POST 请求确认。
 
     Args:
-        post_index (int): 要删除的帖子索引（从最新帖子开始计数）
+        post_id (str): 要删除的帖子唯一标识
     """
-    return delete_post_handler(post_index)
+    return delete_post_handler(post_id)
