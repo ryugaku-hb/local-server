@@ -28,10 +28,10 @@ python3 run.py
 ```text
 local-server/
 ├── run.py                  # 应用启动入口：取运行时配置 → create_app → app.run
-├── requirements.txt        # 依赖锁定（Flask / Werkzeug）
+├── requirements.txt        # 运行依赖全量锁定（含传递依赖）
 │
 ├── app/
-│   ├── __init__.py         # 应用工厂 create_app()，注册蓝图、首页与 404 处理
+│   ├── __init__.py         # 应用工厂 create_app()，含日志配置、蓝图注册与 404/413/500 错误页
 │   │
 │   ├── file/                       # 文件模块
 │   │   ├── __init__.py             # 定义 file blueprint
@@ -57,12 +57,15 @@ local-server/
 │   │   └── cli.py                  # 交互式输入端口与上传大小限制
 │   │
 │   ├── static/                     # 公共静态资源（css / js）
-│   └── templates/                  # 公共模板（base.html、flash 消息片段）
+│   └── templates/                  # 公共模板（base.html、error.html、flash 消息片段）
 │
 ├── cache/                  # 运行时数据（已 ignore，不入版本库）
+│   ├── app.log             # 运行日志（1MB 滚动，保留 3 份）
 │   ├── file/uploads/       # 上传的文件
 │   └── bbs/posts.json      # 帖子数据
 │
+├── .github/workflows/      # CI（ruff + pytest）
+├── tests/                  # pytest 用例
 ├── venv/                   # Python 虚拟环境（已 ignore）
 ├── LICENSE
 └── README.md
@@ -81,6 +84,11 @@ local-server/
 | `FLASK_SECRET_KEY`       | 随机生成             | 会话密钥。不设置时每次重启都会变，flash 消息与登录态会失效 |
 | `UPLOAD_FOLDER`          | `cache/file/uploads` | 上传文件目录                                             |
 | `BBS_DATA_FILE`          | `cache/bbs/posts.json` | 帖子数据文件                                           |
+| `LOG_FILE`               | `cache/app.log`      | 日志文件。单文件 1 MB，保留 3 份历史                     |
+
+### 出错时看哪里
+
+带状态码的错误页（404 / 413 / 500）都会写进 `cache/app.log`，格式是 `时间 级别 模块: 消息`。上传报「超过上限」、页面报「服务器出错了」时，先看这个文件最后几行；文件滚满后会自动存成 `app.log.1`、`app.log.2`。
 
 ### 局域网共享
 
@@ -112,9 +120,13 @@ python -m pytest           # 跑全部测试
 python -m pytest -k bbs    # 只跑帖子相关的用例
 ```
 
-`tests/` 下的用例通过 `conftest.py` 的夹具把上传目录与帖子数据指向临时目录，不会碰到 `cache/` 里的真实数据，可以随时重复运行。
+`tests/` 下的用例通过 `conftest.py` 的夹具把上传目录、帖子数据与日志文件指向临时目录，不会碰到 `cache/` 里的真实数据，可以随时重复运行。
 
-新增功能时建议先补用例：路径守卫、扩展名白名单、帖子 ID 与删除逻辑都已经有覆盖，改动时能被立即发现。
+`requirements.txt` 是**全量锁定**：除 Flask、Werkzeug 两个直接依赖，也把 Jinja2、MarkupSafe、itsdangerous、click、blinker 的版本一起钉住，换机器不会因为解析出别的版本而出现「我这儿能跑」。升级依赖后请同步回填这几个版本号。
+
+推送 `dev` / `main` 或开 PR 时，`.github/workflows/ci.yml` 会自动跑 `ruff check` 和 `pytest`——本地忘了跑也能被兜住。
+
+新增功能时建议先补用例：路径守卫、扩展名白名单、帖子 ID 与删除逻辑、错误页与日志落盘都已经有覆盖，改动时能被立即发现。
 
 ### 在 VS Code 里启动
 
