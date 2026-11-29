@@ -13,6 +13,7 @@
 """
 
 import os
+import shutil
 from dataclasses import dataclass
 from typing import Optional
 
@@ -21,7 +22,7 @@ from werkzeug.datastructures import FileStorage
 
 from app.config import Config
 
-from .utils import is_file_exists, resolve_upload_path
+from .utils import resolve_upload_path
 
 # ==============================================================================
 # 数据类定义
@@ -68,28 +69,45 @@ class DeleteResult:
 # ==============================================================================
 
 
-def _available_name(filename: str, limit: int = 99) -> str:
-    """返回上传目录中可用的文件名：同名时追加 (1)、(2) …。
+def _candidate_names(filename: str, limit: int = 99):
+    """依次给出原名与 name(1)..name(limit) 的候选名。
+
+    只生成名字、不碰文件系统；是否存在交给下面的原子创建来判定，
+    避免「先查再写」之间被并发请求插队。
+    """
+    yield filename
+    stem, ext = os.path.splitext(filename)
+    for index in range(1, limit + 1):
+        yield f"{stem}({index}){ext}"
+
+
+def _reserve_path(filename: str, limit: int = 99) -> str:
+    """原子地占用一个可用的落盘名字，返回实际占用的文件名。
+
+    用 O_CREAT | O_EXCL 建空文件：两个同名上传同时到达时，内核只让其中一个成功，
+    另一个收到 FileExistsError 后自动换下一个序号，因此不会互相覆盖。
 
     Args:
         filename: 已通过合法性校验的文件名。
         limit: 同名副本的尝试上限，避免病态情况下无限循环。
 
     Returns:
-        str: 可用的文件名（原名或带序号的新名）。
+        str: 实际占用的文件名（相对上传目录）。
 
     Raises:
-        ValueError: 名字非法，或同名副本数量已达上限。
+        ValueError: 原名非法，或同名副本数量已达上限。
+        OSError: 创建文件失败（磁盘满、权限不足等）。
     """
     resolve_upload_path(filename)  # 先校验原名，非法就直接抛
-    if not is_file_exists(filename):
-        return filename
 
-    stem, ext = os.path.splitext(filename)
-    for index in range(1, limit + 1):
-        candidate = f"{stem}({index}){ext}"
-        if not is_file_exists(candidate):
-            return candidate
+    for candidate in _candidate_names(filename, limit):
+        target = resolve_upload_path(candidate)
+        try:
+            fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            continue
+        os.close(fd)
+        return candidate
 
     raise ValueError(f"同名文件过多（超过 {limit} 个），请先清理后再上传。")
 
@@ -100,8 +118,8 @@ def save_file(file: FileStorage) -> SaveResult:
     执行以下检查：
     1. 检查文件名是否有效（非空且非 None）
     2. 检查文件名安全性（防止路径遍历攻击）
-    3. 同名文件不覆盖，自动追加 (1)、(2) 序号
-    4. 保存文件并处理可能的异常
+    3. 同名文件不覆盖：原子抢占名字，抢不到就换 name(1)、name(2) …
+    4. 保存文件并处理可能的异常（写一半失败会删掉空壳）
 
     Args:
         file (FileStorage): Flask 接收到的上传文件对象。
@@ -110,7 +128,7 @@ def save_file(file: FileStorage) -> SaveResult:
         SaveResult: 保存操作的结果对象。
 
     Note:
-        使用安全的文件保存方式，避免路径遍历攻击。
+        使用 O_CREAT | O_EXCL 原子创建，并发同名上传也不会互相覆盖。
     """
     filename = file.filename
 
@@ -120,29 +138,37 @@ def save_file(file: FileStorage) -> SaveResult:
             success=False, error="文件名无效。", filename=filename or ""
         )
 
-    # 同名不报错：追加 (1)、(2) 后缀，返回实际落盘的名字
     try:
-        final_name = _available_name(filename)
-        target_path = resolve_upload_path(final_name)
+        final_name = _reserve_path(filename)
     except ValueError as e:
         return SaveResult(success=False, error=str(e), filename=filename)
-
-    # 尝试保存文件
-    try:
-        file.save(
-            target_path
-        )  # save(destination): 将上传的文件保存到指定路径
+    except OSError as e:
         return SaveResult(
-            success=True,
-            filename=final_name,
-            renamed=final_name != filename,
+            success=False, error=f"保存文件失败：{e}", filename=filename
         )
+
+    target_path = resolve_upload_path(final_name)
+
+    try:
+        with open(target_path, "wb") as target:
+            shutil.copyfileobj(file.stream, target)
     except Exception as e:
+        # 写了一半（磁盘满、连接断开）时删掉空壳，别让列表里出现 0 字节文件
+        try:
+            os.remove(target_path)
+        except OSError:
+            pass
         return SaveResult(
             success=False,
             error=f"保存文件失败：{e}",
             filename=filename,
         )
+
+    return SaveResult(
+        success=True,
+        filename=final_name,
+        renamed=final_name != filename,
+    )
 
 
 def download_file(filename: str) -> Response:
