@@ -53,7 +53,8 @@ button,
     color 0.15s ease;
 }
 
-button:not(:disabled):active {
+/* 面板标题栏本身就是整条按钮：按压缩放会让卡片看起来塌了一下，排除掉 */
+button:not(:disabled):not(.panel-toggle):active {
   transform: scale(0.97);
 }
 
