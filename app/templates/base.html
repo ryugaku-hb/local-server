@@ -51,6 +51,8 @@
         {% endblock content %}
     </main>
 
+    {# 先恢复滚动位置，再跑其它脚本：切页回来不停在顶部 #}
+    <script src="{{ url_for('static', filename='js/scroll-memory.js') }}"></script>
     {# 公共 flash 脚本：自动消失与关闭按钮，不依赖任何 UI 框架 #}
     <script src="{{ url_for('static', filename='js/flash-messages.js') }}"></script>
 
