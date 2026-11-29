@@ -1,4 +1,4 @@
-"""帖子持久化层的测试：ID 生成与迁移、按 ID 删除、损坏数据备份。"""
+"""帖子持久化层的测试：排序、分页、按 ID 删除、旧 JSON 导入。"""
 
 import json
 
@@ -10,7 +10,7 @@ from app.bbs.service import create_post
 
 
 def _legacy_row(**overrides):
-    """构造一条旧版（没有 id 字段）的帖子数据。"""
+    """构造一条旧版（JSON 时代）的帖子数据。"""
     row = {
         "title": "标题",
         "content": "内容",
@@ -22,68 +22,88 @@ def _legacy_row(**overrides):
     return row
 
 
-def test_new_post_persists_id(tmp_path):
-    """新建帖子会生成 ID 并写入文件。"""
-    data_file = tmp_path / "posts.json"
-    model = PostRepository(str(data_file))
+def test_add_and_list_newest_first(tmp_path):
+    """新帖排在前面，ID 由模型生成并持久化。"""
+    repo = PostRepository(str(tmp_path / "posts.db"))
 
-    post = create_post(model, "t", "c", "a", "127.0.0.1")
+    first = create_post(repo, "第一", "c1", "a", "ip")
+    second = create_post(repo, "第二", "c2", "a", "ip")
 
-    assert len(post.id) == 32
-    saved = json.loads(data_file.read_text(encoding="utf-8"))
-    assert saved[0]["id"] == post.id
+    assert len(first.id) == 32
+    assert [p.title for p in repo.get_all_posts()] == ["第二", "第一"]
+    assert repo.count_posts() == 2
+    assert second.id in {p.id for p in repo.get_all_posts()}
 
 
-def test_legacy_rows_get_ids_and_stay_stable(tmp_path):
-    """旧数据缺 ID 时补发并回写，重新加载后 ID 不变。"""
-    data_file = tmp_path / "posts.json"
-    data_file.write_text(
-        json.dumps([_legacy_row()], ensure_ascii=False), encoding="utf-8"
-    )
+def test_list_posts_supports_pagination(tmp_path):
+    """limit/offset 只返回目标区间，用于列表分页。"""
+    repo = PostRepository(str(tmp_path / "posts.db"))
+    for index in range(5):
+        create_post(repo, f"帖{index}", "内容", "a", "ip")
 
-    first_load = PostRepository(str(data_file))
-    first_id = first_load.get_all_posts()[0].id
-    assert first_id
+    page_one = repo.list_posts(limit=2)
+    page_two = repo.list_posts(limit=2, offset=2)
 
-    second_load = PostRepository(str(data_file))
-    assert second_load.get_all_posts()[0].id == first_id
+    assert [p.title for p in page_one] == ["帖4", "帖3"]
+    assert [p.title for p in page_two] == ["帖2", "帖1"]
 
 
 def test_delete_by_id_removes_the_right_one(tmp_path):
     """按 ID 删除只移除目标帖，与顺序无关。"""
-    data_file = tmp_path / "posts.json"
-    model = PostRepository(str(data_file))
+    repo = PostRepository(str(tmp_path / "posts.db"))
 
-    first = create_post(model, "第一", "c1", "a", "ip")
-    second = create_post(model, "第二", "c2", "a", "ip")
-    create_post(model, "第三", "c3", "a", "ip")
+    first = create_post(repo, "第一", "c1", "a", "ip")
+    second = create_post(repo, "第二", "c2", "a", "ip")
+    create_post(repo, "第三", "c3", "a", "ip")
 
-    model.delete_post(second.id)
+    repo.delete_post(second.id)
 
-    remaining = [p.title for p in model.get_all_posts()]
+    remaining = [p.title for p in repo.get_all_posts()]
     assert remaining == ["第三", "第一"]
-    assert first.id in {p.id for p in model.get_all_posts()}
+    assert first.id in {p.id for p in repo.get_all_posts()}
 
 
 def test_delete_missing_id_raises(tmp_path):
     """删除不存在的 ID 抛出 ValueError，供 handler 捕获。"""
-    model = PostRepository(str(tmp_path / "posts.json"))
+    repo = PostRepository(str(tmp_path / "posts.db"))
     with pytest.raises(ValueError):
-        model.delete_post("f" * 32)
+        repo.delete_post("f" * 32)
 
 
-def test_corrupt_file_is_backed_up_not_overwritten(tmp_path):
-    """数据文件损坏时先备份，原有内容不能丢。"""
-    data_file = tmp_path / "posts.json"
-    broken = '{"title": "缺右括号"'
-    data_file.write_text(broken, encoding="utf-8")
+def test_legacy_json_is_imported_and_renamed(tmp_path):
+    """同目录的 posts.json 会被导入，随后改名留档，不重复导入。"""
+    legacy = tmp_path / "posts.json"
+    legacy.write_text(
+        json.dumps(
+            [_legacy_row(title="旧1"), _legacy_row(title="旧2")], ensure_ascii=False
+        ),
+        encoding="utf-8",
+    )
 
-    model = PostRepository(str(data_file))
+    repo = PostRepository(str(tmp_path / "posts.db"))
 
-    assert model.get_all_posts() == []
-    backups = list(tmp_path.glob("posts.json.corrupt-*"))
-    assert len(backups) == 1
-    assert backups[0].read_text(encoding="utf-8") == broken
+    assert [p.title for p in repo.get_all_posts()] == ["旧2", "旧1"]
+    assert not legacy.exists()
+    assert list(tmp_path.glob("posts.json.migrated-*"))
+
+    # 再建一次仓库，不会重复导入
+    again = PostRepository(str(tmp_path / "posts.db"))
+    assert again.count_posts() == 2
+
+
+def test_legacy_rows_missing_fields_are_skipped(tmp_path):
+    """旧 JSON 里字段不全的行跳过，其余照常导入。"""
+    legacy = tmp_path / "posts.json"
+    legacy.write_text(
+        json.dumps(
+            [{"title": "只有标题"}, _legacy_row(title="完整")], ensure_ascii=False
+        ),
+        encoding="utf-8",
+    )
+
+    repo = PostRepository(str(tmp_path / "posts.db"))
+
+    assert [p.title for p in repo.get_all_posts()] == ["完整"]
 
 
 def test_from_dict_keeps_optional_fields():

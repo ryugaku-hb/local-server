@@ -18,7 +18,7 @@ def test_delete_route_uses_post_id(client, app):
     client.post("/bbs/new", data={"title": "第一", "content": "c1", "author": "t"})
     client.post("/bbs/new", data={"title": "第二", "content": "c2", "author": "t"})
 
-    data_file = app.config["BBS_DATA_FILE"]
+    data_file = app.config["BBS_DB_FILE"]
     target = next(p for p in PostRepository(data_file).get_all_posts() if p.title == "第一")
 
     client.post(f"/bbs/delete/{target.id}")
