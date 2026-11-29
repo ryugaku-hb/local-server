@@ -88,3 +88,28 @@ def test_listing_ignores_subdirectories(client, app):
 
     assert "real.txt" in html
     assert "bucket" not in html
+
+
+def test_delete_returns_fragment_for_inline_refresh(client, app):
+    """带局部刷新头时只回文件区片段，不再整页重定向。"""
+    (Path(app.config["UPLOAD_FOLDER"]) / "gone.txt").write_text("x", encoding="utf-8")
+
+    response = client.post(
+        "/file/delete/gone.txt", headers={"X-Requested-With": "fetch"}
+    )
+
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert '<div class="file-area" id="file-area">' in html
+    assert "gone.txt" not in html
+    assert "<html" not in html and "<body" not in html
+
+
+def test_delete_missing_file_returns_json_for_inline_refresh(client):
+    """删不存在的文件回 409 + JSON，前端就地提示而不是白屏。"""
+    response = client.post(
+        "/file/delete/nope.txt", headers={"X-Requested-With": "fetch"}
+    )
+
+    assert response.status_code == 409
+    assert response.get_json()["error"]

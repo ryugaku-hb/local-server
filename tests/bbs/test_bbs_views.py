@@ -68,3 +68,33 @@ def test_invalid_post_returns_json_error_for_inline_refresh(client):
 
     assert response.status_code == 400
     assert response.get_json()["error"]
+
+
+def test_delete_returns_fragment_for_inline_refresh(client, app):
+    """带局部刷新头时删除只回帖子区片段，并停在原页。"""
+    client.post("/bbs/new", data={"title": "要删的", "content": "c", "author": "t"})
+    data_file = app.config["BBS_DB_FILE"]
+    target = next(
+        p for p in PostRepository(data_file).get_all_posts() if p.title == "要删的"
+    )
+
+    response = client.post(
+        f"/bbs/delete/{target.id}",
+        query_string={"page": 1},
+        headers={"X-Requested-With": "fetch"},
+    )
+
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert '<div class="post-area" id="post-area">' in html
+    assert "要删的" not in html
+    assert "<html" not in html
+
+
+def test_delete_unknown_id_returns_json_for_inline_refresh(client):
+    response = client.post(
+        "/bbs/delete/" + "0" * 32, headers={"X-Requested-With": "fetch"}
+    )
+
+    assert response.status_code == 404
+    assert response.get_json()["error"]
