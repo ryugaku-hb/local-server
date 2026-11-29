@@ -169,34 +169,65 @@ def new_post_handler() -> Union[str, BaseResponse]:
         return _post_failed("发布帖子失败：服务器内部错误", "danger")
 
 
-def delete_post_handler(post_id: str) -> BaseResponse:
+def _index_url(page: int) -> str:
+    """回列表的地址：第一页不带查询串，其余页带上，保持 URL 干净。"""
+    return url_for("bbs.index") if page <= 1 else url_for("bbs.index", page=page)
+
+
+def _requested_page() -> int:
+    """从 ?page= 里取用户当前所在的页，非法值一律当第 1 页（不夹取，交给渲染时处理）。"""
+    try:
+        return max(int(request.args.get("page", 1)), 1)
+    except (TypeError, ValueError):
+        return 1
+
+
+def delete_post_handler(post_id: str) -> Union[str, BaseResponse]:
     """帖子删除处理函数
 
     按帖子 ID 删除，包含错误处理。
+
+    两种返回方式：
+    - 普通表单提交：flash 反馈 + 302 回原页（PRG）
+    - 页内局部刷新：成功回刷新后的帖子区片段，失败回错误 JSON，
+      前端就地替换，页面不跳回顶部
 
     Args:
         post_id (str): 要删除的帖子唯一标识
 
     Returns:
-        BaseResponse: 重定向响应
+        Union[str, BaseResponse]: 重定向响应、帖子区片段或错误 JSON
 
     Note:
         目前没有用户认证，任何人都可以删除帖子
         生产环境应添加权限控制
     """
+    fragment = _wants_fragment()
+    page = _requested_page()
+
     try:
         # 执行删除操作
         _get_post_repo().delete_post(post_id)
 
+        if fragment:
+            # 页码在渲染时会被夹取：删掉某页最后一条不会停在空页
+            return render_template("bbs/_post_area.html", **_list_context(page))
+
         flash("帖子删除成功！", "success")
-        return redirect(url_for("bbs.index"))
+        return redirect(_index_url(page))
 
     except ValueError as e:
         # 帖子不存在属于可预期的业务错误，直接提示用户
-        flash(f"删除帖子失败：{str(e)}", "danger")
-        return redirect(url_for("bbs.index"))
+        message = f"删除帖子失败：{str(e)}"
+        if fragment:
+            return jsonify({"error": message}), 404
+        flash(message, "danger")
+        return redirect(_index_url(page))
     except Exception:
         # 其余异常属于程序问题，记日志后再给用户一个笼统提示
         logger.exception("删除帖子时发生未预期错误")
-        flash("删除帖子失败：服务器内部错误", "danger")
-        return redirect(url_for("bbs.index"))
+        message = "删除帖子失败：服务器内部错误"
+        if fragment:
+            return jsonify({"error": message}), 500
+        flash(message, "danger")
+        return redirect(_index_url(page))

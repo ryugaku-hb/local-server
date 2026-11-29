@@ -5,7 +5,6 @@
 // 功能不丢，只是要刷一次整页。
 
 const STATUS_HIDE_DELAY = 4000; // ms，成功提示自动消失的时间
-let statusTimer = 0;
 
 document.addEventListener("DOMContentLoaded", function () {
   const form = document.querySelector("#post-form");
@@ -20,8 +19,48 @@ document.addEventListener("DOMContentLoaded", function () {
     bindEnterToSubmit(form);
   }
 
+  // 删除也走局部刷新：列表就地更新，页面不跳回顶部
+  document.addEventListener("submit", function (event) {
+    const form = event.target.closest(".post-delete-form");
+    if (!form || !window.fetch) return;
+    // 用户在 confirm 里点了取消
+    if (event.defaultPrevented) return;
+
+    event.preventDefault();
+    deleteByFetch(form);
+  });
+
   collapseLongPosts(document);
 });
+
+/**
+ * 提交删除请求，成功只替换帖子区。
+ *
+ * @param {HTMLFormElement} form - 帖子删除表单。
+ */
+function deleteByFetch(form) {
+  fetch(form.action, {
+    method: "POST",
+    headers: { "X-Requested-With": "fetch" },
+    credentials: "same-origin",
+  })
+    .then(async function (response) {
+      if (!response.ok) {
+        const payload = await response.json().catch(function () {
+          return {};
+        });
+        throw new Error(payload.error || "删除失败（" + response.status + "）");
+      }
+      return response.text();
+    })
+    .then(function (html) {
+      replacePostArea(html);
+      showStatus(document.getElementById("post-status"), "ok", "已删除，列表已更新");
+    })
+    .catch(function (error) {
+      showStatus(document.getElementById("post-status"), "error", error.message || "删除失败，请重试");
+    });
+}
 
 /**
  * 用 fetch 提交，成功后只替换帖子区。
@@ -81,10 +120,10 @@ function submitByFetch(event, formEl, authorInput) {
       const title = formEl.querySelector("#title");
       if (title) title.focus();
 
-      showStatus("ok", "已发布，列表已更新");
+      showStatus(document.getElementById("compose-status"), "ok", "已发布，列表已更新");
     })
     .catch(function (error) {
-      showStatus("error", error.message || "发布失败，请重试");
+      showStatus(document.getElementById("compose-status"), "error", error.message || "发布失败，请重试");
     })
     .then(restoreSubmit);
 }
@@ -115,22 +154,22 @@ function replacePostArea(html) {
 }
 
 /**
- * 在发帖卡片下方显示成功/失败提示。
+ * 在卡片底部显示成功/失败提示。
  *
+ * @param {HTMLElement|null} status - 提示元素（发帖区一个、帖子区一个）。
  * @param {"ok"|"error"} kind - 提示类型。
  * @param {string} text - 提示文案。
  */
-function showStatus(kind, text) {
-  const status = document.getElementById("compose-status");
+function showStatus(status, kind, text) {
   if (!status) return;
 
   status.hidden = false;
-  status.className = "compose-status is-" + kind;
+  status.className = "card-status is-" + kind;
   status.textContent = text;
 
-  window.clearTimeout(statusTimer);
+  window.clearTimeout(status._hideTimer);
   if (kind === "ok") {
-    statusTimer = window.setTimeout(function () {
+    status._hideTimer = window.setTimeout(function () {
       status.hidden = true;
     }, STATUS_HIDE_DELAY);
   }

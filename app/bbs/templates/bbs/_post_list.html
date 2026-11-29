@@ -7,7 +7,9 @@
         {# 标题与删除按钮同一行；删除是次要操作，桌面端 hover 才显现 #}
         <div class="post-head">
             <h3 class="post-title">{{ post.title }}</h3>
-            <form action="{{ url_for('bbs.delete_post', post_id=post.id) }}" method="post" class="post-actions"
+            {# page 让删除后停在原页；post-delete-form 是局部刷新的钩子 #}
+            <form action="{{ url_for('bbs.delete_post', post_id=post.id, page=page) }}" method="post"
+                class="post-actions post-delete-form"
                 onsubmit="return confirm('确定删除这条帖子？删除后无法恢复。');">
                 <button type="submit" class="post-delete">删除</button>
             </form>
