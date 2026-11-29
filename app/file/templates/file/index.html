@@ -5,11 +5,6 @@
 本地文件服务器 Local File Server
 {% endblock title %}
 
-{% block extra_css %}
-{# 引入公共 flash 消息样式文件 #}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/flash-messages.css') }}" />
-{% endblock extra_css %}
-
 {# 主体内容区域 #}
 {# 重写 base.html 中的 content 块 #}
 {% block content %}
@@ -30,9 +25,3 @@ mb-4: 添加底部 margin: 1.5rem #}
 {% include "file/_file_list.html" %}
 
 {% endblock content %}
-
-
-{% block extra_js %}
-{# 引入公共 flash 消息 JavaScript 文件 #}
-<script src="{{ url_for('static', filename='js/flash-messages.js') }}"></script>
-{% endblock extra_js %}

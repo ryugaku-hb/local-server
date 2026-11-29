@@ -22,6 +22,9 @@
     {# 引入 Bootstrap CSS，提供响应式布局和基础样式 #}
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" />
 
+    {# 公共 flash 消息样式：所有页面统一在这里引入，子模板不必重复挂 #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/flash-messages.css') }}" />
+
     {% block extra_css %}
     {# 可在子模板中添加额外 CSS #}
     {% endblock extra_css %}
@@ -89,6 +92,9 @@
 
     {# 引入 Bootstrap JS，支持 Bootstrap 组件的交互行为 #}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/js/bootstrap.bundle.min.js"></script>
+
+    {# 公共 flash 消息脚本：自动消失/关闭逻辑，所有页面共用 #}
+    <script src="{{ url_for('static', filename='js/flash-messages.js') }}"></script>
 
     {% block extra_js %}
     {# 可在子模板中添加额外 JS #}

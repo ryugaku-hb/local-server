@@ -22,6 +22,7 @@ from .bbs import bbs_bp
 from .bbs.repository import PostRepository
 from .config import Config
 from .file import file_bp
+from .utils import human_size
 
 logger = logging.getLogger(__name__)
 
@@ -70,16 +71,6 @@ def configure_logging(config: type[Config]) -> None:
     )
 
 
-def _human_size(num_bytes: int) -> str:
-    """把字节数转成人类可读的容量，用于错误提示。"""
-    size = float(num_bytes)
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if size < 1024 or unit == "TB":
-            return f"{size:.0f} {unit}" if unit == "B" else f"{size:g} {unit}"
-        size /= 1024
-    return f"{size:g} TB"
-
-
 def create_app(config: type[Config]) -> Flask:
     """创建并配置 Flask 应用实例。
 
@@ -113,7 +104,7 @@ def create_app(config: type[Config]) -> Flask:
     def inject_upload_limit() -> dict[str, str | None]:
         """给模板提供单次请求大小上限的可读文案，上传表单据此显示提示。"""
         limit = app.config.get("MAX_CONTENT_LENGTH") or 0
-        return {"max_upload_label": _human_size(limit) if limit else None}
+        return {"max_upload_label": human_size(limit) if limit else None}
 
     # 定义根路径路由，重定向到文件模块首页
     @app.route("/")
@@ -138,7 +129,7 @@ def create_app(config: type[Config]) -> Flask:
     def request_entity_too_large(error):
         limit = app.config.get("MAX_CONTENT_LENGTH") or 0
         detail = (
-            f"本次上传超过了单次 {_human_size(limit)} 的上限，请分批上传，"
+            f"本次上传超过了单次 {human_size(limit)} 的上限，请分批上传，"
             "或调大 FLASK_MAX_CONTENT_LENGTH。"
             if limit
             else "上传内容过大。"

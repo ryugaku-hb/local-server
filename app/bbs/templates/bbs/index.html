@@ -5,8 +5,6 @@ BBS 首页
 {% endblock title %}
 
 {% block extra_css %}
-{# 引入公共 flash 消息样式文件 #}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/flash-messages.css') }}" />
 {# 引入 BBS 特定样式文件 #}
 <link rel="stylesheet" href="{{ url_for('bbs.static', filename='css/styles.css') }}" />
 {% endblock extra_css %}
@@ -29,8 +27,6 @@ BBS 首页
 {% endblock content %}
 
 {% block extra_js %}
-{# 引入公共 flash 消息 JavaScript 文件 #}
-<script src="{{ url_for('static', filename='js/flash-messages.js') }}"></script>
 {# 引入 BBS 相关的 JavaScript 文件 #}
 <script src="{{ url_for('bbs.static', filename='js/post_form.js') }}"></script>
 {% endblock extra_js %}
