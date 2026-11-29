@@ -24,10 +24,10 @@ WINDOWS_EDGE = (
 @pytest.mark.parametrize(
     ("user_agent", "expected"),
     [
-        (MAC_CHROME, "macOS · Chrome"),
-        (IPHONE_SAFARI, "iPhone · Safari"),
+        (MAC_CHROME, "macOS · Chrome 142"),
+        (IPHONE_SAFARI, "iPhone · Safari 18.1"),
         # Chrome 的 UA 里含 safari、Edge 的 UA 里含 chrome，顺序错了会认错
-        (WINDOWS_EDGE, "Windows · Edge"),
+        (WINDOWS_EDGE, "Windows · Edge 142"),
         ("curl/8.7.1", "未知设备"),
         ("", "未知设备"),
     ],
@@ -49,10 +49,10 @@ def test_post_records_device_from_user_agent(client, app):
         p for p in PostRepository(app.config["BBS_DB_FILE"]).get_all_posts()
         if p.title == "来自 iPhone"
     )
-    assert post.device == "iPhone · Safari"
+    assert post.device == "iPhone · Safari 18.1"
 
     html = client.get("/bbs/").get_data(as_text=True)
-    assert "iPhone · Safari" in html
+    assert "iPhone · Safari 18.1" in html
     assert "meta-device" in html
 
 
