@@ -521,12 +521,33 @@ button.selected-remove:focus {
 
 .file-table th:last-child,
 .file-table td:last-child {
-  width: 5.5rem;
+  width: 3.5rem;
   text-align: right;
+}
+
+/* 这一列表头只有「操作」两个字，别再让 Pico 的横向内边距把它挤成竖排 */
+.file-table th:last-child {
+  padding-inline: 0;
+  white-space: nowrap;
 }
 
 .file-table form {
   margin: 0;
+}
+
+/* 删除按钮只留图标：窄屏上文字太占宽度，垃圾桶已足够表意 */
+.delete-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  line-height: 0;
+}
+
+.delete-icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* 文件类型图标：浅底色块 + 同色线性图标，靠颜色区分大类 */
@@ -662,7 +683,7 @@ button.selected-remove:focus {
 
   .file-table th:last-child,
   .file-table td:last-child {
-    width: 4.25rem;
+    width: 3.25rem;
   }
 
   .file-cell {
