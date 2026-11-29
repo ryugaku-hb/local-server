@@ -44,8 +44,10 @@ local-server/
 │   ├── bbs/                        # BBS 模块
 │   │   ├── __init__.py             # 定义 bbs blueprint
 │   │   ├── routes.py               # 蓝图定义 + 视图（/bbs/...）
-│   │   ├── handlers.py             # 发帖、删帖的请求处理
-│   │   ├── models.py               # Post / PostModel，JSON 持久化
+│   │   ├── handlers.py             # 取参数、调业务、翻成 flash 反馈
+│   │   ├── service.py              # 字段校验、长度上限、默认署名、发帖流程
+│   │   ├── repository.py           # posts.json 读写、线程锁、损坏备份、原子写入
+│   │   ├── models.py               # Post 数据类（to_dict / from_dict）
 │   │   ├── static/                 # 模块自带 css / js
 │   │   └── templates/bbs/          # 模块独立模板
 │   │
