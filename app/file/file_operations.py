@@ -205,9 +205,8 @@ def delete_file(filename: str) -> DeleteResult:
             os.remove(file_path)  # os.remove(path) 删除指定路径的文件
             return DeleteResult(success=True, filename=filename)
         else:
-            return DeleteResult(
-                success=False, filename=filename, error=f"文件 {filename} 未找到。"
-            )
+            # 文件名由上层拼进提示，这里只说原因，避免同一句话里出现两遍文件名
+            return DeleteResult(success=False, filename=filename, error="文件不存在。")
     except Exception as e:
         # 捕获并返回异常信息
         return DeleteResult(success=False, filename=filename, error=str(e))

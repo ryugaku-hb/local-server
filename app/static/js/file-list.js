@@ -46,8 +46,40 @@
         if (window.showToast) window.showToast("success", "已删除 " + filename);
       })
       .catch(function (error) {
-        // 失败少见（文件已被别人删掉之类），退回整页刷新拿服务端的提示和真实列表
+        // 失败少见（文件已被别人删掉、目录被改了权限之类）。整页刷新会把刚弹出的
+        // 提示冲掉、也会跳回顶部，所以先原地说明原因，再静默核对一次真实列表。
         console.warn(error);
+        const text = error.message || "删除失败，请重试";
+        showStatus("error", text);
+        if (window.showToast) window.showToast("danger", text);
+        resyncArea("file-area");
+      });
+  }
+
+  /**
+   * 出错后重新拉一次当前页，只把文件区换掉。
+   *
+   * 列表回到服务端的真实状态，同时保留页面位置与刚弹出的提示；
+   * 拿不到新片段时才退回整页刷新，避免内容停留在旧状态。
+   *
+   * @param {string} areaId - 要替换的区域 id。
+   */
+  function resyncArea(areaId) {
+    fetch(window.location.href, { credentials: "same-origin", cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) throw new Error("同步列表失败");
+        return response.text();
+      })
+      .then(function (html) {
+        const current = document.getElementById(areaId);
+        const holder = document.createElement("div");
+        holder.innerHTML = html;
+        const fresh = holder.querySelector("#" + areaId);
+        if (!current || !fresh) throw new Error("找不到文件区");
+        fresh.classList.add("anim-swap");
+        current.replaceWith(fresh);
+      })
+      .catch(function () {
         window.location.reload();
       });
   }
