@@ -1,3 +1,95 @@
+{# 扩展名 → 图标分组：同一类文件共用一种形状与配色，扫一眼就能分辨类型 #}
+{% macro file_icon(filename) %}
+{% set ext = (filename.rsplit('.', 1)[-1] if '.' in filename else '') | lower %}
+{% set group = {
+    'pdf': 'pdf',
+    'doc': 'doc', 'docx': 'doc',
+    'xls': 'sheet', 'xlsx': 'sheet',
+    'ppt': 'slides', 'pptx': 'slides',
+    'png': 'image', 'jpg': 'image', 'jpeg': 'image', 'gif': 'image',
+    'mp4': 'video', 'mov': 'video', 'avi': 'video',
+    'zip': 'archive',
+    'py': 'code', 'json': 'code',
+    'md': 'md',
+    'txt': 'txt'
+}.get(ext, 'file') %}
+<span class="file-icon file-icon--{{ group }}" aria-hidden="true">
+    {% if group == 'image' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <rect x="4" y="5" width="16" height="14" rx="2" />
+        <circle cx="9.2" cy="9.6" r="1.4" />
+        <path d="m4.9 16.4 3.7-3.7 3 3 3.6-3.6 4 4" />
+    </svg>
+    {% elif group == 'video' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <rect x="3.8" y="6" width="16.4" height="12" rx="2.2" />
+        <path d="m10 9.6 4.4 2.4-4.4 2.4z" />
+    </svg>
+    {% elif group == 'archive' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <path d="m12 3.8 7 3.5v9.5L12 20.3 5 16.8V7.3z" />
+        <path d="m5 7.3 7 3.5 7-3.5" />
+        <path d="M12 10.8v9.5" />
+    </svg>
+    {% elif group == 'code' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <path d="m9.6 8-4 4 4 4" />
+        <path d="m14.4 8 4 4-4 4" />
+        <path d="m13.2 6.2-2.4 11.6" />
+    </svg>
+    {% elif group == 'sheet' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <rect x="4.5" y="4.5" width="15" height="15" rx="2" />
+        <path d="M4.5 9.6h15" />
+        <path d="M4.5 14.4h15" />
+        <path d="M12 9.6v9.9" />
+    </svg>
+    {% elif group == 'slides' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <rect x="3.8" y="4.8" width="16.4" height="11.4" rx="1.8" />
+        <path d="M12 16.2v3.4" />
+        <path d="M8.8 19.7h6.4" />
+    </svg>
+    {% elif group == 'md' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <path d="M6.8 3.6h7.4l3 3v13.8h-10.4z" />
+        <path d="M14.2 3.6v3h3" />
+        <path d="M12 10.6v5" />
+        <path d="m9.8 13.4 2.2 2.2 2.2-2.2" />
+    </svg>
+    {% elif group in ("doc", "pdf", "txt") %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <path d="M6.8 3.6h7.4l3 3v13.8h-10.4z" />
+        <path d="M14.2 3.6v3h3" />
+        {% if group == 'doc' %}
+        <path d="M9.3 11h5.4" />
+        <path d="M9.3 14h5.4" />
+        <path d="M9.3 17h3.2" />
+        {% elif group == 'pdf' %}
+        <path d="M9.3 11h5.4" />
+        <path d="M9.3 14h5.4" />
+        {% else %}
+        <path d="M9.3 11.5h5.4" />
+        {% endif %}
+    </svg>
+    {% else %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+        stroke-linejoin="round">
+        <path d="M6.8 3.6h7.4l3 3v13.8h-10.4z" />
+        <path d="M14.2 3.6v3h3" />
+    </svg>
+    {% endif %}
+</span>
+{% endmacro %}
+
 {# 文件区：数量 + 表格 / 空态。整块作为局部刷新的替换单元，
    删除文件后前端只换这一块，页面位置不变 #}
 <div class="file-area" id="file-area">
@@ -20,8 +112,11 @@
             <tr>
                 <td>
                     {# 文件名过长时省略显示，完整名字放在 title 里 #}
-                    <a href="{{ url_for('file.download', filename=filename) }}" class="file-name"
-                        title="{{ filename }}">{{ filename }}</a>
+                    <span class="file-cell">
+                        {{ file_icon(filename) }}
+                        <a href="{{ url_for('file.download', filename=filename) }}" class="file-name"
+                            title="{{ filename }}">{{ filename }}</a>
+                    </span>
                 </td>
                 <td>{{ get_file_size(filename) }}</td>
                 <td>

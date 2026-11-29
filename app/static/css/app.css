@@ -443,6 +443,88 @@ button.selected-remove:focus {
   margin: 0;
 }
 
+/* 文件类型图标：浅底色块 + 同色线性图标，靠颜色区分大类 */
+.file-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  color: var(--file-icon-fg, #6b7280);
+  background-color: var(--file-icon-bg, #f6f7fa);
+  border-radius: 7px;
+}
+
+.file-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+/* 文件名一列：图标 + 可省略的名字，flex 让长名字让位给省略号 */
+.file-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.file-cell .file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 分类配色：只改两个变量，形状由模板里的 SVG 决定 */
+.file-icon--pdf {
+  --file-icon-fg: #b42318;
+  --file-icon-bg: #fef2f2;
+}
+
+.file-icon--doc {
+  --file-icon-fg: #1d4ed8;
+  --file-icon-bg: #eff6ff;
+}
+
+.file-icon--txt {
+  --file-icon-fg: #4b5563;
+  --file-icon-bg: #f3f4f6;
+}
+
+.file-icon--md {
+  --file-icon-fg: #475569;
+  --file-icon-bg: #f1f5f9;
+}
+
+.file-icon--sheet {
+  --file-icon-fg: #15803d;
+  --file-icon-bg: #ecfdf3;
+}
+
+.file-icon--slides {
+  --file-icon-fg: #c2410c;
+  --file-icon-bg: #fff7ed;
+}
+
+.file-icon--image {
+  --file-icon-fg: #7c3aed;
+  --file-icon-bg: #f5f3ff;
+}
+
+.file-icon--video {
+  --file-icon-fg: #db2777;
+  --file-icon-bg: #fdf2f8;
+}
+
+.file-icon--archive {
+  --file-icon-fg: #0d9488;
+  --file-icon-bg: #f0fdfa;
+}
+
+.file-icon--code {
+  --file-icon-fg: #4f46e5;
+  --file-icon-bg: #eef2ff;
+}
+
 /* 文件名：主色 + 悬停下划线，过长省略 */
 .file-name {
   display: inline-block;

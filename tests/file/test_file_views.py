@@ -113,3 +113,18 @@ def test_delete_missing_file_returns_json_for_inline_refresh(client):
 
     assert response.status_code == 409
     assert response.get_json()["error"]
+
+
+def test_file_list_maps_extension_to_icon(client, app):
+    """按扩展名给出对应图标；大小写不敏感，未知类型回落到通用文件图标。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    for name in ("report.PDF", "sheet.xlsx", "clip.mp4", "notes.md", "misc.bin"):
+        (upload_root / name).write_text("x", encoding="utf-8")
+
+    html = client.get("/file/").get_data(as_text=True)
+
+    assert 'file-icon file-icon--pdf' in html
+    assert 'file-icon file-icon--sheet' in html
+    assert 'file-icon file-icon--video' in html
+    assert 'file-icon file-icon--md' in html
+    assert 'file-icon file-icon--file' in html
