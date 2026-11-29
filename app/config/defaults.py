@@ -1,5 +1,10 @@
 import os
+from pathlib import Path
 from typing import Set
+
+# 项目根目录：以本文件位置为基准，避免受启动时的当前工作目录影响。
+# app/config/defaults.py -> parents[0]=config, [1]=app, [2]=项目根
+BASE_DIR: Path = Path(__file__).resolve().parents[2]
 
 # 端口范围常量
 MIN_PORT = 1024
@@ -41,12 +46,14 @@ ALLOWED_EXTENSIONS: Set[str] = {
 
 # 配置上传目录
 # 存储用户上传的文件，所有文件操作都在此目录下进行
-UPLOAD_FOLDER: str = os.getenv("UPLOAD_FOLDER", "cache/file/uploads")
+# 运行时数据统一放 data/：备份时只需拷这一个目录。
+# 日志单独放 logs/，它是可再生的；uploads 与 bbs 才是不可再生的用户数据。
+UPLOAD_FOLDER: str = os.getenv("UPLOAD_FOLDER", str(BASE_DIR / "data" / "uploads"))
 
 # BBS 数据文件路径
 # 存储 BBS 帖子数据的 JSON 文件路径
-BBS_DATA_FILE: str = os.getenv("BBS_DATA_FILE", "cache/bbs/posts.json")
+BBS_DATA_FILE: str = os.getenv("BBS_DATA_FILE", str(BASE_DIR / "data" / "bbs" / "posts.json"))
 
 # 日志文件路径
 # 便于事后排查上传失败、数据损坏等事件；单文件 1 MB，保留 3 份历史
-LOG_FILE: str = os.getenv("LOG_FILE", "cache/app.log")
+LOG_FILE: str = os.getenv("LOG_FILE", str(BASE_DIR / "data" / "logs" / "app.log"))

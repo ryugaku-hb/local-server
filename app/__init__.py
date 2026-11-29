@@ -37,7 +37,7 @@ def configure_logging(config: type[Config]) -> None:
     全项目只有 bbs 的 models/handlers 用 logging，如果不在这里统一配置，
     默认的 root logger 没有格式、没有时间戳、也不会落盘，出了问题只能靠终端
     里滚动过的输出回看。配置成文件后，上传失败、数据文件损坏备份这类事件
-    可以事后查 cache/app.log。
+    可以事后查 data/logs/app.log。
 
     Args:
         config: 配置类，提供 LOG_FILE 与 DEBUG。
@@ -151,7 +151,7 @@ def create_app(config: type[Config]) -> Flask:
                 "error.html",
                 code=500,
                 title="服务器出错了",
-                detail="详细堆栈已经写进 cache/app.log，可对照时间点查看。",
+                detail="详细堆栈已经写进 data/logs/app.log，可对照时间点查看。",
             ),
             500,
         )

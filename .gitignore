@@ -170,7 +170,9 @@ cython_debug/
 # PyPI configuration file
 .pypirc
 
-cache
+# 运行时数据：上传文件、帖子、日志，都不进版本库
+# 备份或迁移时只需拷贝 data/ 整个目录
+data
 .DS_Store
 # 放行 .github 以提交 CI 配置，只忽略本机的 Copilot 说明文件
 .github/copilot-instructions.md
