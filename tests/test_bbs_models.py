@@ -1,10 +1,12 @@
-"""帖子模型的测试：ID 生成与迁移、按 ID 删除、损坏数据备份。"""
+"""帖子持久化层的测试：ID 生成与迁移、按 ID 删除、损坏数据备份。"""
 
 import json
 
 import pytest
 
-from app.bbs.models import Post, PostModel
+from app.bbs.models import Post
+from app.bbs.repository import PostRepository
+from app.bbs.service import create_post
 
 
 def _legacy_row(**overrides):
@@ -23,9 +25,9 @@ def _legacy_row(**overrides):
 def test_new_post_persists_id(tmp_path):
     """新建帖子会生成 ID 并写入文件。"""
     data_file = tmp_path / "posts.json"
-    model = PostModel(str(data_file))
+    model = PostRepository(str(data_file))
 
-    post = model.create_post("t", "c", "127.0.0.1", "a")
+    post = create_post(model, "t", "c", "a", "127.0.0.1")
 
     assert len(post.id) == 32
     saved = json.loads(data_file.read_text(encoding="utf-8"))
@@ -39,22 +41,22 @@ def test_legacy_rows_get_ids_and_stay_stable(tmp_path):
         json.dumps([_legacy_row()], ensure_ascii=False), encoding="utf-8"
     )
 
-    first_load = PostModel(str(data_file))
+    first_load = PostRepository(str(data_file))
     first_id = first_load.get_all_posts()[0].id
     assert first_id
 
-    second_load = PostModel(str(data_file))
+    second_load = PostRepository(str(data_file))
     assert second_load.get_all_posts()[0].id == first_id
 
 
 def test_delete_by_id_removes_the_right_one(tmp_path):
     """按 ID 删除只移除目标帖，与顺序无关。"""
     data_file = tmp_path / "posts.json"
-    model = PostModel(str(data_file))
+    model = PostRepository(str(data_file))
 
-    first = model.create_post("第一", "c1", "ip", "a")
-    second = model.create_post("第二", "c2", "ip", "a")
-    model.create_post("第三", "c3", "ip", "a")
+    first = create_post(model, "第一", "c1", "a", "ip")
+    second = create_post(model, "第二", "c2", "a", "ip")
+    create_post(model, "第三", "c3", "a", "ip")
 
     model.delete_post(second.id)
 
@@ -65,7 +67,7 @@ def test_delete_by_id_removes_the_right_one(tmp_path):
 
 def test_delete_missing_id_raises(tmp_path):
     """删除不存在的 ID 抛出 ValueError，供 handler 捕获。"""
-    model = PostModel(str(tmp_path / "posts.json"))
+    model = PostRepository(str(tmp_path / "posts.json"))
     with pytest.raises(ValueError):
         model.delete_post("f" * 32)
 
@@ -76,7 +78,7 @@ def test_corrupt_file_is_backed_up_not_overwritten(tmp_path):
     broken = '{"title": "缺右括号"'
     data_file.write_text(broken, encoding="utf-8")
 
-    model = PostModel(str(data_file))
+    model = PostRepository(str(data_file))
 
     assert model.get_all_posts() == []
     backups = list(tmp_path.glob("posts.json.corrupt-*"))

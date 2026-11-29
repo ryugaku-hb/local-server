@@ -1,12 +1,12 @@
 """
-BBS 模块处理函数
+BBS 处理函数：把 HTTP 输入交给业务层与持久化层
 
-此模块包含 BBS（公告板系统）的业务逻辑处理函数：
-- index_page:       显示帖子列表页面
-- new_post_handler: 处理新帖子发布
-- delete_post_handler: 处理帖子删除
+- index_page:          渲染帖子列表
+- new_post_handler:    校验 → 落库 → 反馈（AJAX 时返回列表片段）
+- delete_post_handler: 按 ID 删除并反馈
 
-所有函数都使用适当的输入验证和错误处理。
+字段长度上限与校验规则在 service.py，读写 JSON 在 repository.py，
+这里只负责取参数、调服务、把结果翻成 flash。
 """
 
 import logging
@@ -15,46 +15,19 @@ from typing import Union
 from flask import current_app, flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response as BaseResponse
 
-from .models import PostModel
+from .repository import PostRepository
+from .service import create_post, validate_post_input
 
 logger = logging.getLogger(__name__)
 
 
-def _get_post_model() -> PostModel:
-    """从应用扩展中取出帖子模型实例（由 create_app 统一构造）。
+def _get_post_repo() -> PostRepository:
+    """从应用扩展中取出帖子仓库（由 create_app 统一构造）。
 
-    不使用模块级单例：模块级实例会在 import 时读盘、阻碍测试替换数据文件，
-    且调试模式下主/子进程各持一份内存副本，会互相覆盖写入。
+    不用模块级单例：模块级实例会在 import 时读盘、阻碍测试替换数据文件，
+    调试模式下主/子进程各持一份内存副本，会互相覆盖写入。
     """
-    return current_app.extensions["post_model"]
-
-
-# 发帖字段长度上限
-MAX_TITLE_CHARS = 200
-MAX_CONTENT_CHARS = 5000
-MAX_AUTHOR_CHARS = 50
-
-
-def _validate_post_input(title: str, content: str, author: str) -> str | None:
-    """校验发帖字段。
-
-    Args:
-        title (str): 帖子标题。
-        content (str): 帖子内容。
-        author (str): 作者名称。
-
-    Returns:
-        str | None: 校验失败时返回提示文案；全部合法时返回 None。
-    """
-    if not title or not content:
-        return "标题和内容不能为空"
-    if len(title) > MAX_TITLE_CHARS:
-        return f"标题长度不能超过 {MAX_TITLE_CHARS} 个字符"
-    if len(content) > MAX_CONTENT_CHARS:
-        return f"内容长度不能超过 {MAX_CONTENT_CHARS} 个字符"
-    if len(author) > MAX_AUTHOR_CHARS:
-        return f"作者名称长度不能超过 {MAX_AUTHOR_CHARS} 个字符"
-    return None
+    return current_app.extensions["post_repo"]
 
 
 def index_page() -> str:
@@ -70,7 +43,7 @@ def index_page() -> str:
         TemplateNotFound: 如果模板文件不存在
     """
     try:
-        posts = _get_post_model().get_all_posts()
+        posts = _get_post_repo().get_all_posts()
         return render_template("bbs/index.html", posts=posts)
     except Exception as e:
         # 处理可能的数据库 / 文件读取错误
@@ -103,26 +76,22 @@ def new_post_handler() -> Union[str, BaseResponse]:
         author = request.form.get("author", "").strip()
         ip = request.remote_addr or "unknown"
 
-        # 输入验证：四段重复的 if/flash/redirect 收敛成一次校验
-        error = _validate_post_input(title, content, author)
+        # 校验规则在 service.py，这里只关心「有没有错」和「怎么回复」
+        error = validate_post_input(title, content, author)
         if error:
             flash(error, "warning")
             return redirect(url_for("bbs.index"))
 
-        # 设置默认作者
-        if not author:
-            author = "匿名用户"
-
-        # 创建新帖子
-        post_model = _get_post_model()
-        post_model.create_post(title, content, ip, author)
+        # 默认署名与落库都在 service.create_post 里
+        repo = _get_post_repo()
+        create_post(repo, title, content, author, ip)
 
         # 检查是否为 AJAX 请求
         is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
 
         if is_ajax:
             # AJAX 请求：返回部分 HTML 用于动态更新
-            posts = post_model.get_all_posts()
+            posts = repo.get_all_posts()
             html = render_template("bbs/_post_list.html", posts=posts)
             return html
         else:
@@ -158,7 +127,7 @@ def delete_post_handler(post_id: str) -> BaseResponse:
     """
     try:
         # 执行删除操作
-        _get_post_model().delete_post(post_id)
+        _get_post_repo().delete_post(post_id)
 
         flash("帖子删除成功！", "success")
         return redirect(url_for("bbs.index"))

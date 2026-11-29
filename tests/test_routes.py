@@ -2,7 +2,7 @@
 
 import io
 
-from app.bbs.models import PostModel
+from app.bbs.repository import PostRepository
 
 
 def test_post_markup_is_escaped_exactly_once(client, app):
@@ -21,12 +21,12 @@ def test_delete_route_uses_post_id(client, app):
     client.post("/bbs/new", data={"title": "第二", "content": "c2", "author": "t"})
 
     data_file = app.config["BBS_DATA_FILE"]
-    target = next(p for p in PostModel(data_file).get_all_posts() if p.title == "第一")
+    target = next(p for p in PostRepository(data_file).get_all_posts() if p.title == "第一")
 
     client.post(f"/bbs/delete/{target.id}")
 
     # 重新加载，避免读到删除前构造的实例里的旧内存副本
-    remaining = [p.title for p in PostModel(data_file).get_all_posts()]
+    remaining = [p.title for p in PostRepository(data_file).get_all_posts()]
     assert remaining == ["第二"]
 
 
