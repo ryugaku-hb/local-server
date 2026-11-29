@@ -11,7 +11,7 @@ from uuid import uuid4
 class Post:
     """单个帖子。
 
-    字段即数据表结构：id / title / content / ip / author / timestamp。
+    字段即数据表结构：id / title / content / ip / author / timestamp / device。
     """
 
     def __init__(
@@ -22,6 +22,7 @@ class Post:
         author: str,
         timestamp: str | None = None,
         post_id: str | None = None,
+        device: str = "",
     ):
         """初始化一个帖子。
 
@@ -33,12 +34,15 @@ class Post:
             timestamp: 发布时间，默认取当前时间。
             post_id: 唯一标识。新建时随机生成；从旧数据加载时按原值恢复，
                 保证跨重启稳定（删帖依赖它，不能靠列表位置）。
+            device: 发帖时访问页面的设备描述，例如 "macOS · Chrome"。
+                旧帖没有这一项，留空时页面不显示。
         """
         self.id = post_id or uuid4().hex
         self.title = title
         self.content = content
         self.ip = ip
         self.author = author
+        self.device = device
         self.timestamp = timestamp or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     def to_dict(self) -> dict:
@@ -50,6 +54,7 @@ class Post:
             "ip": self.ip,
             "author": self.author,
             "timestamp": self.timestamp,
+            "device": self.device,
         }
 
     @classmethod
@@ -66,4 +71,5 @@ class Post:
             author=data["author"],
             timestamp=data.get("timestamp"),
             post_id=data.get("id"),
+            device=data.get("device", ""),
         )

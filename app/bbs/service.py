@@ -39,7 +39,12 @@ def validate_post_input(title: str, content: str, author: str) -> str | None:
 
 
 def create_post(
-    repo: PostRepository, title: str, content: str, author: str, ip: str
+    repo: PostRepository,
+    title: str,
+    content: str,
+    author: str,
+    ip: str,
+    device: str = "",
 ) -> Post:
     """校验通过后构造帖子并写入仓库。
 
@@ -49,6 +54,7 @@ def create_post(
         content: 正文（已 strip）。
         author: 作者（空字符串会被替换为默认署名）。
         ip: 发布者 IP。
+        device: 发帖时访问页面的设备描述，例如 "macOS · Chrome"。
 
     Returns:
         Post: 新建的帖子。
@@ -64,5 +70,6 @@ def create_post(
         content=content,
         ip=ip,
         author=author or DEFAULT_AUTHOR,
+        device=device,
     )
     return repo.add_post(post)

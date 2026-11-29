@@ -28,14 +28,16 @@ CREATE TABLE IF NOT EXISTS posts (
     content    TEXT NOT NULL,
     ip         TEXT NOT NULL,
     author     TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    device     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts (created_at DESC);
 """
 
 INSERT_SQL = (
-    "INSERT OR IGNORE INTO posts (id, title, content, ip, author, created_at) "
-    "VALUES (?, ?, ?, ?, ?, ?)"
+    "INSERT OR IGNORE INTO posts "
+    "(id, title, content, ip, author, created_at, device) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?)"
 )
 
 
@@ -76,10 +78,21 @@ class PostRepository:
             raise RuntimeError(f"无法创建数据目录：{e}")
 
     def _init_schema(self) -> None:
-        """建表建索引，幂等。"""
+        """建表建索引，幂等；旧库缺 device 列时补上。
+
+        SQLite 的 ALTER TABLE 只能加列，正好够用：老数据补默认空串，
+        模板遇到空串就不显示设备信息。
+        """
         try:
             with self._connect() as conn:
                 conn.executescript(SCHEMA)
+                columns = {
+                    row["name"] for row in conn.execute("PRAGMA table_info(posts)")
+                }
+                if "device" not in columns:
+                    conn.execute(
+                        "ALTER TABLE posts ADD COLUMN device TEXT NOT NULL DEFAULT ''"
+                    )
         except sqlite3.Error as e:
             raise RuntimeError(f"初始化帖子数据库失败：{e}")
 
@@ -112,7 +125,15 @@ class PostRepository:
                 conn.executemany(
                     INSERT_SQL,
                     [
-                        (p.id, p.title, p.content, p.ip, p.author, p.timestamp)
+                        (
+                            p.id,
+                            p.title,
+                            p.content,
+                            p.ip,
+                            p.author,
+                            p.timestamp,
+                            p.device,
+                        )
                         for p in posts
                     ],
                 )
@@ -146,6 +167,7 @@ class PostRepository:
                 author=r["author"],
                 timestamp=r["created_at"],
                 post_id=r["id"],
+                device=r["device"],
             )
             for r in rows
         ]
@@ -172,6 +194,7 @@ class PostRepository:
                         post.ip,
                         post.author,
                         post.timestamp,
+                        post.device,
                     ),
                 )
         except sqlite3.Error as e:

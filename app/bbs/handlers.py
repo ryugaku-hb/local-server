@@ -17,6 +17,7 @@ from flask import (current_app, flash, jsonify, redirect, render_template,
                    request, url_for)
 from werkzeug.wrappers import Response as BaseResponse
 
+from .device import describe_device
 from .repository import PostRepository
 from .service import (
     MAX_AUTHOR_CHARS,
@@ -142,6 +143,8 @@ def new_post_handler() -> Union[str, BaseResponse]:
         content = request.form.get("content", "").strip()
         author = request.form.get("author", "").strip()
         ip = request.remote_addr or "unknown"
+        # 设备只在发帖这一刻记录：它是「发帖设备」，不是当前访问者的
+        device = describe_device(request.headers.get("User-Agent"))
 
         # 校验规则在 service.py，这里只关心「有没有错」和「怎么回复」
         error = validate_post_input(title, content, author)
@@ -150,7 +153,7 @@ def new_post_handler() -> Union[str, BaseResponse]:
 
         # 默认署名与落库都在 service.create_post 里
         repo = _get_post_repo()
-        create_post(repo, title, content, author, ip)
+        create_post(repo, title, content, author, ip, device)
 
         if _wants_fragment():
             # 新帖子在第一页最前面，直接回第一页的片段给前端替换
