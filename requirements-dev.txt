@@ -1,0 +1,4 @@
+# 开发依赖（不参与运行时）
+# 安装：pip install -r requirements-dev.txt
+pytest==9.2.0
+ruff==0.17.6
