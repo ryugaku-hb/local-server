@@ -42,6 +42,8 @@
       .then(function (html) {
         replaceFileArea(html);
         showStatus("ok", "已删除 " + filename);
+        // 同时弹一条和上传结果同款的右下角提示：页面不动，也能一眼看到结果
+        if (window.showToast) window.showToast("success", "已删除 " + filename);
       })
       .catch(function (error) {
         // 失败少见（文件已被别人删掉之类），退回整页刷新拿服务端的提示和真实列表
