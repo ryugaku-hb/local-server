@@ -1,64 +1,34 @@
-{# 页面标题 #}
-{# mt-5: 上边距 3rem #}
-<h2 class="mt-5">可供下载的文件</h2>
+{# 文件列表：表格比卡片列表更适合「文件名 / 大小 / 操作」三列信息 #}
+<h2>可供下载的文件</h2>
 
-{# 文件列表容器 #}
-{# list-group: 列表组件容器类
-将 ul 或 div 转为样式化的列表组
-mt-4: 上边距 1.5rem
-shadow-sm: 添加轻微阴影效果 #}
-<ul class="list-group mt-4 shadow-sm">
-
-    {# 遍历文件列表，每个文件生成一个列表项 #}
-    {% for filename in files %}
-
-    {# 单个文件列表项 #}
-    {# list-group-item: 列表项样式类 / 边框、padding 和背景
-    d-flex: Flex 布局
-    justify-content-between: 主轴两端对齐
-    align-items-center: 交叉轴垂直居中 #}
-    <li class="list-group-item d-flex justify-content-between align-items-center">
-
-        {# 文件名与文件信息容器 #}
-        {# w-75: 宽度占父容器 75%
-        d-flex: Flex 布局
-        justify-content-between: 子元素两端对齐
-        align-items-center: 子元素垂直居中 #}
-        <div class="w-75 d-flex justify-content-between align-items-center">
-
-            {# 文件名链接 #}
-            {# text-truncate: 文本过长显示省略号
-            file-name: 自定义类，可用于样式控制
-            url_for('file.download', filename=filename): 动态生成下载链接 #}
-            <a href="{{ url_for('file.download', filename=filename) }}" class="text-truncate file-name">{{
-                filename }}</a>
-
-            {# 文件附加信息（如文件大小） #}
-            {# file-info: 自定义类，用于布局或样式控制
-            text-muted: 浅灰色文字
-            ms-3: 左边距 1rem #}
-            <div class="file-info text-muted ms-3">
-                {# 文件大小显示
-                file-size: 自定义类，用于样式控制
-                get_file_size(filename): Python 函数，返回文件大小 #}
-                <span class="file-size">{{ get_file_size(filename) }}</span>
-            </div>
-
-        </div>
-
-        {# 删除按钮所在表单 #}
-        {# method="post": 提交 POST 请求
-        action="{{ url_for('file.delete', filename=filename) }}": 删除文件的后端 URL #}
-        <form method="post" action="{{ url_for('file.delete', filename=filename) }}">
-
-            {# 删除按钮 #}
-            {# type="submit": 表单提交按钮
-            onclick="return confirm('确定要删除此文件吗？')": 点击按钮弹出确认框
-            btn: 按钮基础类
-            btn-danger: 红色按钮，表示危险操作
-            btn-sm: 小尺寸按钮 #}
-            <button type="submit" onclick="return confirm('确定要删除此文件吗？')" class="btn btn-danger btn-sm">删除</button>
-        </form>
-    </li>
-    {% endfor %}
-</ul>
+{% if files %}
+<table class="file-table" role="grid">
+    <thead>
+        <tr>
+            <th scope="col">文件名</th>
+            <th scope="col">大小</th>
+            <th scope="col">操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for filename in files %}
+        <tr>
+            <td>
+                {# 文件名过长时省略显示，完整名字在 title 里可悬停查看 #}
+                <a href="{{ url_for('file.download', filename=filename) }}" class="truncate"
+                    title="{{ filename }}">{{ filename }}</a>
+            </td>
+            <td>{{ get_file_size(filename) }}</td>
+            <td>
+                <form method="post" action="{{ url_for('file.delete', filename=filename) }}">
+                    <button type="submit" class="compact outline secondary"
+                        onclick="return confirm('确定要删除此文件吗？')">删除</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty">还没有文件，选择文件后点「上传」即可。</p>
+{% endif %}

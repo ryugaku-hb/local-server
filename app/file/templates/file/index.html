@@ -1,27 +1,23 @@
 {% extends "base.html" %}
 
-{# 设置页面的标题 #}
 {% block title %}
-本地文件服务器 Local File Server
+本地文件服务器
 {% endblock title %}
 
-{# 主体内容区域 #}
-{# 重写 base.html 中的 content 块 #}
 {% block content %}
 
-{# 插入 flash 消息提示模块 #}
 {% include "_flash_messages.html" %}
 
-{# 页面主标题 #}
-{# display-4: 大号标题样式类
-text-center: 文字居中
-mb-4: 添加底部 margin: 1.5rem #}
-<h1 class="display-4 text-center mb-4">上传和下载文件</h1>
+{#
+hgroup: Pico 的「标题 + 副标题」组合，副标题自动弱化、行距收紧
+#}
+<hgroup>
+    <h1>上传和下载文件</h1>
+    <p>本机与同一局域网内的设备都可以在这里上传、下载和删除文件。</p>
+</hgroup>
 
-{# 插入上传表单模块 #}
 {% include "file/_upload_form.html" %}
 
-{# 插入文件列表模块 #}
 {% include "file/_file_list.html" %}
 
 {% endblock content %}

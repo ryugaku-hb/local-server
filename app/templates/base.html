@@ -2,102 +2,60 @@
 <html lang="zh">
 
 <head>
-    {# 设置字符编码为 UTF-8，以支持多语言字符 #}
     <meta charset="UTF-8" />
-    {# 设置视口，确保页面在不同设备上自适应布局 #}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    {# 提供页面的简短描述，有助于 SEO #}
-    <meta name="description" content="本地服务器" />
-    {# 提供相关的关键词，有助于 SEO（尽管现代搜索引擎不太依赖此标签） #}
-    <meta name="keywords" content="本地文件服务器, 文件上传, 文件下载, Python, 网络服务器, BBS, 评论区" />
+    <meta name="description" content="本地服务器：文件上传下载与留言板" />
+    <meta name="keywords" content="本地文件服务器, 文件上传, 文件下载, BBS, 留言板" />
 
-    {# 页面标题块，子模板可以覆盖 #}
-    {# 使用 Flask 的模板块，提供一个可替换的标题，默认为“本地文件服务器” #}
     <title>
         {% block title %}
         本地文件服务器
         {% endblock title %}
     </title>
 
-    {# 引入 Bootstrap CSS，提供响应式布局和基础样式 #}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" />
-
-    {# 公共 flash 消息样式：所有页面统一在这里引入，子模板不必重复挂 #}
+    {# Pico.css 放在本地 vendor 目录：离线可用，不依赖 CDN #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/pico.min.css') }}" />
+    {# 项目自己的布局辅助样式 #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+    {# 公共 flash 消息样式 #}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/flash-messages.css') }}" />
 
     {% block extra_css %}
-    {# 可在子模板中添加额外 CSS #}
     {% endblock extra_css %}
 </head>
 
 <body>
-    {# 导航栏 #}
-    {# navbar: Bootstrap 导航栏组件
-    navbar-expand-lg: 大屏幕 (lg) 及以上显示完整菜单，小屏幕折叠
-    bg-body-tertiary: 设置背景颜色为浅色辅助色
-    border-bottom: 给导航栏添加底部边框
-    #}
-    <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
-        {# container-fluid: 自适应容器，占满整个屏幕宽度 #}
-        <div class="container-fluid">
+    {# Pico 的导航：左右两组 ul，容器限制在正文宽度内 #}
+    <header class="container">
+        <nav>
+            <ul>
+                <li>
+                    <a class="contrast" href="{{ url_for('file.index') }}"><strong>本地服务器</strong></a>
+                </li>
+            </ul>
+            <ul>
+                {# aria-current="page" 是 Pico 的高亮约定，替代原来的 .active 类 #}
+                <li>
+                    <a href="{{ url_for('file.index') }}"
+                        {% if (request.endpoint or '').startswith('file.') %}aria-current="page"{% endif %}>文件管理</a>
+                </li>
+                <li>
+                    <a href="{{ url_for('bbs.index') }}"
+                        {% if (request.endpoint or '').startswith('bbs.') %}aria-current="page"{% endif %}>留言板</a>
+                </li>
+            </ul>
+        </nav>
+    </header>
 
-            {# 品牌 / Logo #}
-            {# navbar-brand: 导航栏品牌样式，用于显示公司、产品或项目名称 #}
-            <a class="navbar-brand " href="{{ url_for('file.index') }}">本地服务器</a>
-
-            {# 移动端折叠按钮 #}
-            {# navbar-toggler: 移动端折叠按钮样式（汉堡菜单）
-            data-bs-toggle="collapse": 绑定折叠行为
-            data-bs-target="#navbarSupportedContent": 指定折叠目标容器的 ID
-            aria-controls / aria-expanded / aria-label: 提高可访问性
-            #}
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
-                data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
-                aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-
-            {# 折叠菜单 #}
-            {#
-            collapse navbar-collapse: 可折叠导航菜单容器
-            justify-content-end: 使用 Flex 工具类让导航项靠右排列
-            id="navbarSupportedContent": 与折叠按钮 data-bs-target 对应
-            #}
-            <div class="collapse navbar-collapse justify-content-end" id="navbarSupportedContent">
-                {# navbar-nav: 导航列表容器，包含多个 nav-link #}
-                <div class="navbar-nav">
-                    {# 文件管理导航项 #}
-                    {#
-                    nav-link: 单个导航链接
-                    active: 当前页高亮，由 Jinja 条件动态添加
-                    #}
-                    <a class="nav-link {% if (request.endpoint or '').startswith('file.') %}active{% endif %}"
-                        href="{{ url_for('file.index') }}">文件管理</a>
-
-                    {# BBS 导航项 #}
-                    <a class="nav-link {% if (request.endpoint or '').startswith('bbs.') %}active{% endif %}"
-                        href="{{ url_for('bbs.index') }}">BBS</a>
-                </div>
-            </div>
-        </div>
-    </nav>
-
-    {# 创建响应式容器 #}
-    {# 添加上下边距 #}
-    <div class="container my-5">
-        {# 页面内容部分占位符，允许子模板自定义内容 #}
+    <main class="container">
         {% block content %}
         {% endblock content %}
-    </div>
+    </main>
 
-    {# 引入 Bootstrap JS，支持 Bootstrap 组件的交互行为 #}
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/js/bootstrap.bundle.min.js"></script>
-
-    {# 公共 flash 消息脚本：自动消失/关闭逻辑，所有页面共用 #}
+    {# 公共 flash 脚本：自动消失与关闭按钮，不依赖任何 UI 框架 #}
     <script src="{{ url_for('static', filename='js/flash-messages.js') }}"></script>
 
     {% block extra_js %}
-    {# 可在子模板中添加额外 JS #}
     {% endblock extra_js %}
 </body>
 

@@ -1,0 +1,106 @@
+/* 全站布局辅助样式：Pico 只有基础排版，这里补少量可复用工具类 */
+
+/* 页头：标题 + 一句说明，Pico 的 hgroup 会缩小间距 */
+hgroup p {
+  color: var(--pico-muted-color);
+  font-size: 0.875rem;
+}
+
+/* 两端对齐的一行：常用于「标题 / 操作」「左信息 / 右按钮」 */
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* 弱化的小字 */
+.muted {
+  color: var(--pico-muted-color);
+  font-size: 0.8125rem;
+}
+
+/* 不撑满的按钮：Pico 用 button[type=submit]{width:100%}，选择器权重要对齐 0,1,1 才能覆盖 */
+button.inline {
+  display: inline-block;
+  width: auto;
+}
+
+/* 紧凑按钮：表格里的操作列用，不撑高行 */
+.compact {
+  width: auto;
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+/* 文件名超长时省略，避免把表格撑宽 */
+.truncate {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* ---------- 文件列表 ---------- */
+
+.file-table {
+  margin-top: 1rem;
+}
+
+/* 文件名列吃掉剩余宽度，大小与操作列固定 */
+.file-table th:first-child,
+.file-table td:first-child {
+  width: auto;
+}
+
+.file-table th:nth-child(2),
+.file-table td:nth-child(2) {
+  width: 7rem;
+  white-space: nowrap;
+  color: var(--pico-muted-color);
+}
+
+.file-table th:last-child,
+.file-table td:last-child {
+  width: 6rem;
+  text-align: right;
+}
+
+/* 删除表单不需要额外间距，表格单元格自带 padding */
+.file-table form {
+  margin: 0;
+}
+
+/* ---------- 空状态 ---------- */
+
+.empty {
+  padding: 2rem 0;
+  text-align: center;
+  color: var(--pico-muted-color);
+}
+
+/* ---------- 错误页 ---------- */
+
+.error-page {
+  padding: 3rem 0;
+  text-align: center;
+}
+
+.error-code {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--pico-muted-color);
+}
+
+.error-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}

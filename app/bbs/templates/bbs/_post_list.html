@@ -1,8 +1,8 @@
-{# 帖子列表：分隔线列表而不是大卡片，一屏能看更多条 #}
+{# 帖子列表：分隔线列表而不是卡片，一屏能看更多条 #}
 <div class="post-list">
 
     {% for post in posts %}
-    <article class="post-item">
+    <div class="post-item">
 
         {# 标题与删除按钮同一行；删除是次要操作，桌面端 hover 才显现 #}
         <div class="post-head">
@@ -23,9 +23,9 @@
         {# 正文保留原始换行；超长的内容先折叠，由 JS 补「展开全文」 #}
         <div class="post-content">{{ post.content }}</div>
 
-    </article>
+    </div>
     {% else %}
-    <div class="post-empty">还没有帖子，在上面写下第一条吧。</div>
+    <p class="empty">还没有帖子，在上面写下第一条吧。</p>
     {% endfor %}
 
 </div>

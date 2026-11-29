@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
 {% block title %}
-BBS · 留言板
+留言板 · 本地服务器
 {% endblock title %}
 
 {% block extra_css %}
-{# BBS 页面样式：自带布局与控件样式，不依赖 Bootstrap 也能正常显示 #}
+{# BBS 页只补列表密度与折叠，控件样式交给 Pico #}
 <link rel="stylesheet" href="{{ url_for('bbs.static', filename='css/styles.css') }}" />
 {% endblock extra_css %}
 
@@ -14,17 +14,17 @@ BBS · 留言板
 
     {% include "_flash_messages.html" %}
 
-    <header class="bbs-header">
-        <h1 class="bbs-title">留言板</h1>
-        <p class="bbs-subtitle">同一个局域网里的设备都能看到这里的帖子。</p>
-    </header>
+    <hgroup>
+        <h1>留言板</h1>
+        <p>同一个局域网里的设备都能看到这里的帖子。</p>
+    </hgroup>
 
-    {# 发帖区常驻在列表上方，两行输入即可发布，不占整屏 #}
+    {# 发帖区常驻列表上方，两行输入即可发布，不占整屏 #}
     {% include "bbs/_new_post_form.html" %}
 
-    {# 列表头：总数、页码与翻页放同一行，长列表滚动时仍有上下文 #}
+    {# 列表头：总数、页码与翻页同一行 #}
     <div class="list-header">
-        <span class="list-meta">
+        <span class="muted">
             共 {{ total }} 条{% if pages > 1 %} · 第 {{ page }} / {{ pages }} 页{% endif %}
         </span>
         {% if pages > 1 %}

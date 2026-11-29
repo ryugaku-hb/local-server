@@ -6,14 +6,14 @@
 {% block title %}{{ code }} · {{ title }}{% endblock title %}
 
 {% block content %}
-<div class="text-center py-5">
-    <p class="display-4 fw-bold text-secondary mb-2">{{ code }}</p>
-    <h1 class="h4 mb-3">{{ title }}</h1>
-    <p class="text-secondary mb-4">{{ detail }}</p>
+<div class="error-page">
+    <p class="error-code">{{ code }}</p>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ detail }}</p>
 
-    <div class="d-flex justify-content-center gap-2">
-        <a class="btn btn-primary" href="{{ url_for('file.index') }}">回到文件管理</a>
-        <a class="btn btn-outline-secondary" href="{{ url_for('bbs.index') }}">去 BBS</a>
+    <div class="error-actions">
+        <a role="button" href="{{ url_for('file.index') }}">回到文件管理</a>
+        <a role="button" class="secondary outline" href="{{ url_for('bbs.index') }}">去留言板</a>
     </div>
 </div>
 {% endblock content %}

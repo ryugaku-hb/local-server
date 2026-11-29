@@ -1,23 +1,20 @@
-{# 发帖区：标题与署名一行、正文一行，桌面端回车即发布，Shift+Enter 换行 #}
+{# 发帖区：标题与署名一行、正文一行；桌面端回车发布，Shift+Enter 换行 #}
 <form id="post-form" class="compose" action="{{ url_for('bbs.new_post') }}" method="post">
 
     <div class="compose-row">
-        <label class="visually-hidden" for="title">标题</label>
-        <input type="text" class="field field-title" id="title" name="title" placeholder="标题" required autofocus
+        <input type="text" id="title" name="title" placeholder="标题" aria-label="标题" required autofocus
             maxlength="{{ max_title or 200 }}">
 
-        <label class="visually-hidden" for="author">署名</label>
-        <input type="text" class="field field-author" id="author" name="author" placeholder="署名（可选）"
+        <input type="text" id="author" name="author" placeholder="署名（可选）" aria-label="署名"
             autocomplete="nickname" maxlength="{{ max_author or 50 }}">
     </div>
 
-    <label class="visually-hidden" for="content">内容</label>
-    <textarea class="field field-content" id="content" name="content" rows="3" placeholder="说点什么……"
-        required maxlength="{{ max_content or 5000 }}"></textarea>
+    <textarea id="content" name="content" rows="3" placeholder="说点什么……" aria-label="内容" required
+        maxlength="{{ max_content or 5000 }}"></textarea>
 
     <div class="compose-footer">
-        <span class="hint">Enter 发布，Shift + Enter 换行</span>
-        <button type="submit" class="btn-publish">发布</button>
+        <span class="muted">Enter 发布，Shift + Enter 换行</span>
+        <button type="submit" class="compact">发布</button>
     </div>
 
 </form>
