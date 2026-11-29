@@ -157,9 +157,14 @@ function submitByFetch(event, formEl, authorInput) {
       if (title) title.focus();
 
       showStatus(document.getElementById("compose-status"), "ok", "已发布，列表已更新");
+      // 与删帖、上传一致：右下角再弹一条，页面没动也能确认结果
+      if (window.showToast) window.showToast("success", "帖子发布成功");
     })
     .catch(function (error) {
-      showStatus(document.getElementById("compose-status"), "error", error.message || "发布失败，请重试");
+      const text = error.message || "发布失败，请重试";
+      showStatus(document.getElementById("compose-status"), "error", text);
+      // 校验类失败用黄色，和服务端的 warning 语义对齐
+      if (window.showToast) window.showToast("warning", text);
     })
     .then(restoreSubmit);
 }
