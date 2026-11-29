@@ -1,20 +1,38 @@
-{# 上传卡片：虚线选区 + 底部一行「上限提示 / 上传按钮」 #}
+{# 上传卡片：虚线投放框 + 已选文件清单 + 底部「上限提示 / 上传按钮」 #}
 <section class="card">
     <div class="card-header">
         <h2>上传文件</h2>
     </div>
 
-    <form method="post" action="{{ url_for('file.upload') }}" enctype="multipart/form-data" class="upload-form">
+    <form method="post" action="{{ url_for('file.upload') }}" enctype="multipart/form-data" class="upload-form"
+        id="upload-form" data-max-bytes="{{ max_upload_bytes or '' }}">
 
-        <label for="fileInput" class="visually-hidden">选择文件</label>
-        <input type="file" name="files" id="fileInput" multiple required />
+        {# 原生 file 控件做视觉隐藏：点击 label、键盘 Tab、拖放都仍由它承载 #}
+        <div class="dropzone" id="dropzone">
+            <input type="file" name="files" id="fileInput" multiple class="dropzone-input" />
+            <label class="dropzone-hit" id="dropzone-hit" for="fileInput">
+                <span class="dropzone-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 15.5V4.5" />
+                        <path d="m7.5 9 4.5-4.5 4.5 4.5" />
+                        <path d="M4.5 15v3.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V15" />
+                    </svg>
+                </span>
+                <span class="dropzone-title" id="dropzone-title">点击选择文件</span>
+                <span class="dropzone-sub">或把文件拖到这里，支持一次选多个</span>
+            </label>
+        </div>
+
+        {# 已选文件：由 upload-form.js 渲染，未选时保持 hidden #}
+        <ul class="selected-list" id="selected-list" hidden></ul>
 
         <div class="upload-actions">
             {# 上限提示：来自 app/__init__.py 的 context processor，避免传完才发现超限 #}
-            <span class="muted">
+            <span class="muted" id="upload-hint" aria-live="polite">
                 {% if max_upload_label %}单次上传总大小上限 {{ max_upload_label }}{% else %}支持多选文件{% endif %}
             </span>
-            <button type="submit" class="inline">上传</button>
+            <button type="submit" class="inline" id="upload-submit">上传</button>
         </div>
 
     </form>

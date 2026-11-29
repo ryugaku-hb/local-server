@@ -18,3 +18,8 @@
 {% include "file/_file_list.html" %}
 
 {% endblock content %}
+
+{% block extra_js %}
+{# 上传框交互：拖放、批量选择、逐个移除、超限预检 #}
+<script src="{{ url_for('static', filename='js/upload-form.js') }}"></script>
+{% endblock extra_js %}

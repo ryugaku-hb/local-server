@@ -173,30 +173,171 @@ body {
 
 /* ---------- 上传区 ---------- */
 
-/* 文件输入框做成虚线上传区，点击范围更大，也更像「拖放框」 */
-.upload-form input[type="file"] {
-  padding: 1.1rem 1rem;
-  background-color: #fbfbfd;
-  border: 1px dashed #cfd4dd;
-  border-radius: 0.625rem;
-  cursor: pointer;
+/* 虚线投放框：整块可点、可拖，原生 file 控件只做隐藏的触发源 */
+.dropzone {
+  padding: 0.5rem;
+  background-image: linear-gradient(180deg, #fbfcff, #f7f8fc);
+  border: 1.5px dashed #d3d8e2;
+  border-radius: 0.75rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.upload-form input[type="file"]:hover {
+.dropzone:hover {
+  border-color: #b7b4f3;
+  background-image: linear-gradient(180deg, #f9f9ff, #f4f4ff);
+}
+
+/* 键盘聚焦（焦点在隐藏的 input 上）与拖入时的强调态 */
+.dropzone:focus-within,
+.dropzone.is-dragover {
+  border-style: solid;
   border-color: var(--pico-primary);
-  background-color: #f7f7ff;
+  background-image: linear-gradient(180deg, #f5f5ff, #eeeaff);
+  box-shadow: 0 0 0 3px var(--pico-primary-focus);
 }
 
-.upload-form input[type="file"]::file-selector-button {
-  margin-right: 0.85rem;
-  color: var(--pico-primary);
-  background-color: #f5f5ff;
-  border: 1px solid #d9d6fb;
+.dropzone label.dropzone-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.6rem 1rem 1.4rem;
+  margin: 0;
+  cursor: pointer;
+  text-align: center;
   border-radius: 0.5rem;
 }
 
-.upload-form input[type="file"]::file-selector-button:hover {
-  background-color: #ecebff;
+/* 已选文件后整块收窄，把空间让给文件清单 */
+.dropzone.is-compact label.dropzone-hit {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.7rem 1rem;
+}
+
+.dropzone-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: 0.45rem;
+  color: var(--pico-primary);
+  background-color: #ecedff;
+  border-radius: 50%;
+}
+
+.dropzone-icon svg {
+  display: block;
+}
+
+.dropzone.is-compact .dropzone-icon {
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0;
+}
+
+.dropzone.is-compact .dropzone-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.dropzone-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--app-fg);
+}
+
+.dropzone-sub {
+  font-size: 0.8125rem;
+  color: var(--app-muted);
+}
+
+/* 收窄后只留一行主文案，避免「继续添加文件 或把文件拖到这里」念起来啰嗦 */
+.dropzone.is-compact .dropzone-sub {
+  display: none;
+}
+
+/* 原生文件选择控件：保留可聚焦、可点击，只做视觉隐藏 */
+.dropzone-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 已选文件清单 */
+.selected-list {
+  display: grid;
+  gap: 0.3rem;
+  max-height: 13rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.selected-list li {
+  list-style: none;
+}
+
+.selected-list li::marker {
+  content: "";
+}
+
+.selected-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.45rem 0.4rem 0.7rem;
+  font-size: 0.85rem;
+  background-color: #fafbff;
+  border: 1px solid var(--app-line-soft);
+  border-radius: 0.5rem;
+}
+
+.selected-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected-size {
+  color: var(--app-muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 单行删除按钮：用同等权重压住 Pico 的 button 规则 */
+button.selected-remove {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--app-muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  box-shadow: none;
+}
+
+button.selected-remove:hover,
+button.selected-remove:focus {
+  color: #dc2626;
+  background-color: #fef2f2;
+  border-color: #fecaca;
 }
 
 .upload-actions {
@@ -204,7 +345,12 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-top: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+/* 超出单次上限：提示转红，按钮由脚本禁用 */
+.upload-actions .is-over {
+  color: #dc2626;
 }
 
 /* ---------- 文件表 ---------- */
@@ -273,10 +419,25 @@ body {
 
 /* ---------- 按钮 ---------- */
 
+/* 禁用态：Pico 默认是「半透明主色」，白字看不清；改成灰底灰字更明确 */
+button:disabled {
+  color: var(--app-muted);
+  background-color: #f1f2f6;
+  border-color: var(--app-line);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
 /* Pico 的 button[type=submit] 是 100% 宽，用同等权重的选择器收窄 */
 button.inline {
   display: inline-block;
   width: auto;
+  padding: 0.55rem 1.15rem;
+  /* Pico 给 button 带了 margin-bottom，会把底部一行撑高、提示文字被推下去 */
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 
 /* 表格与列表里的次要操作：小号、留白更紧凑。

@@ -101,10 +101,13 @@ def create_app(config: type[Config]) -> Flask:
     app.register_blueprint(bbs_bp)  # BBS 公告板模块
 
     @app.context_processor
-    def inject_upload_limit() -> dict[str, str | None]:
-        """给模板提供单次请求大小上限的可读文案，上传表单据此显示提示。"""
+    def inject_upload_limit() -> dict[str, str | int | None]:
+        """给模板提供单次请求大小上限：可读文案 + 字节数（供前端预检）。"""
         limit = app.config.get("MAX_CONTENT_LENGTH") or 0
-        return {"max_upload_label": human_size(limit) if limit else None}
+        return {
+            "max_upload_label": human_size(limit) if limit else None,
+            "max_upload_bytes": limit or None,
+        }
 
     # 定义根路径路由，重定向到文件模块首页
     @app.route("/")
