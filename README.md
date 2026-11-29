@@ -2,9 +2,11 @@
 
 简单的本地服务器：文件上传/下载/删除 + 简易 BBS。
 
-默认只监听本机 `127.0.0.1`，供自己在本机使用；需要局域网共享时再显式放开（见 [3. 运行配置](#3-运行配置)）。
+默认只监听 `127.0.0.1`，仅本机可访问；需要局域网共享时再显式放开（见 [运行配置](#运行配置)）。
 
 ## 极速上手
+
+需要 Python 3.10 及以上（代码里用了 `str | None` 这类写法）。
 
 ```bash
 # 仅首次使用
@@ -19,9 +21,10 @@ source venv/bin/activate        # 激活已存在的虚拟环境
 python3 run.py
 ```
 
-启动后会依次询问端口与最大上传大小，直接回车即使用默认值（5001 端口 / 500 MB）。
+在交互终端里直接运行时，会依次询问端口与最大上传大小，回车即用默认值（5001 端口 / 500 MB）；
+已设置 `FLASK_PORT` / `FLASK_MAX_CONTENT_LENGTH`（VS Code 启动项、脚本、CI 都这么做）时直接采用配置值，不再提问。
 
-启动完成后访问 <http://127.0.0.1:5001/file/>，首页会重定向到文件模块。
+启动完成后按提示的端口访问（默认 5001）：<http://127.0.0.1:5001/file/>；根路径 `/` 会重定向到文件模块。
 
 ## 文件结构
 
@@ -43,13 +46,14 @@ local-server/
 │   │
 │   ├── bbs/                        # BBS 模块
 │   │   ├── __init__.py             # 定义 bbs blueprint
-│   │   ├── views.py                # 蓝图定义 + 视图（/bbs/...）
+│   │   ├── routes.py               # 蓝图定义 + 视图（/bbs/...）
 │   │   ├── handlers.py             # 取参数、调业务、翻成 flash 反馈
 │   │   ├── service.py              # 字段校验、长度上限、默认署名、发帖流程
 │   │   ├── repository.py           # SQLite 读写、分页查询、旧 JSON 导入
 │   │   ├── models.py               # Post 数据类（to_dict / from_dict）
-│   │   ├── static/                 # 模块自带 css / js
-│   │   └── templates/bbs/          # 模块独立模板
+│   │   ├── device.py               # 从 UA 认出「设备 · 浏览器 版本」
+│   │   ├── static/                 # 模块自带 css / js（含 post_form.js）
+│   │   └── templates/bbs/          # 模块模板（含 _icons.html 图标宏）
 │   │
 │   ├── config/                     # 配置相关
 │   │   ├── __init__.py             # 对外导出 Config 与 get_runtime_config
@@ -59,10 +63,12 @@ local-server/
 │   │   └── cli.py                  # 交互式输入端口与上传大小限制
 │   │
 │   ├── utils.py                    # 公共小工具（容量格式化等）
+│   ├── lan.py                      # 局域网地址识别（顶栏访问地址提示用）
 │   ├── static/                     # 公共静态资源，base.html 统一引入
 │   │   ├── vendor/pico.min.css     # Pico.css（v2.1.1，MIT，本地副本）
-│   │   ├── css/                    # app.css（主题与组件）、flash-messages.css
-│   │   └── js/                     # flash-messages.js、upload-form.js
+│   │   ├── css/                    # app.css（主题与组件）、flash-messages.css、motion.css（动效）
+│   │   └── js/                     # flash（提示）、upload-form（上传）、panel-toggle（面板开合）、
+│   │                               # file-list（局部刷新）、file-name-scroll（长名滚动）、scroll-memory（记滚动位）
 │   └── templates/                  # 公共模板（base.html、error.html、flash 消息片段）
 │
 ├── data/                   # 运行时数据（已 ignore，不进版本库；备份只需拷它）
@@ -71,7 +77,7 @@ local-server/
 │   └── logs/app.log        # 运行日志（可再生，1MB 滚动保留 3 份）
 │
 ├── .github/workflows/      # CI（ruff + pytest）
-├── tests/                  # pytest 用例，file/ bbs/ config/ 与源码镜像
+├── tests/                  # pytest 用例，file/ bbs/ config/ 与源码镜像；跨模块用例在根下
 ├── venv/                   # Python 虚拟环境（已 ignore）
 ├── LICENSE
 └── README.md
@@ -83,11 +89,17 @@ local-server/
 
 Pico 是「语义化」框架：写 `<h1>`、`<form>`、`<table>`、`<button>` 就自动有样式，不需要记类名。项目在它之上加了一层自己的主题与组件样式：
 
-- `app/static/css/app.css`：主题变量（靛蓝主色、卡片/描边/阴影）、顶栏与页头、卡片、上传投放区、文件表格、按钮与错误页
-- `app/static/css/flash-messages.css`：提示条外观
-- `app/static/js/flash-messages.js`：提示条自动消失与关闭
+- `app/static/css/app.css`：主题变量（靛蓝主色、卡片/描边/阴影）、顶栏与访问地址条、卡片与可折叠面板、上传投放区、文件表格、按钮与错误页
+- `app/static/css/motion.css`：入场、局部替换、按钮反馈等纯 CSS 动效
+- `app/static/css/flash-messages.css`：右下角浮层提示的外观与进度条
+- `app/static/js/flash-messages.js`：浮层提示的服务端消息接管、自动消失与关闭
 - `app/static/js/upload-form.js`：上传框的拖放、多选清单、逐个移除与超限预检
-- `app/bbs/static/css/styles.css`：留言板的写帖区、帖子列表、分页与正文折叠
+- `app/static/js/panel-toggle.js`：上传卡与发帖卡的收起/展开，状态记在 sessionStorage
+- `app/static/js/file-list.js`：删除文件的局部刷新（失败回退整页）
+- `app/static/js/file-name-scroll.js`：桌面长文件名悬停横向滚动（手机端折行）
+- `app/static/js/scroll-memory.js`：文件 / 留言板来回切换时记住滚动位置
+- `app/bbs/static/css/styles.css`：留言板的写帖区、帖子列表（含标题与元信息图标）、分页与正文折叠
+- `app/bbs/static/js/post_form.js`：发帖的局部提交、校验提示、长文折叠与署名记忆
 
 改主题色只需动 `app.css` 顶部的 `--pico-primary` 几行，全站按钮、链接、高亮会一起变。没有构建步骤，改完刷新即可（Flask 会缓存已编译模板，改了模板要重启进程）。升级 Pico 只需要替换 `vendor/pico.min.css` 一个文件。
 
@@ -101,7 +113,7 @@ Pico 是「语义化」框架：写 `<h1>`、`<form>`、`<table>`、`<button>` �
 | `FLASK_PORT`             | `5001`               | 监听端口。设置后启动时不再询问，直接使用该值             |
 | `FLASK_DEBUG`            | `False`              | 调试模式。开启后会暴露 Werkzeug 交互式调试器             |
 | `FLASK_MAX_CONTENT_LENGTH` | `500 * 1024 * 1024` | 单次请求体上限（字节）。设置后同样跳过询问              |
-| `FLASK_SECRET_KEY`       | 随机生成             | 会话密钥。不设置时每次重启都会变，flash 消息与登录态会失效 |
+| `FLASK_SECRET_KEY`       | 随机生成             | 会话签名密钥。不设置时每次重启都会变，重启前未读的 flash 提示会失效 |
 | `UPLOAD_FOLDER`          | `data/uploads`       | 上传文件目录，默认锚定项目根                             |
 | `BBS_DB_FILE`            | `data/bbs/posts.db`  | 帖子数据库文件，默认锚定项目根                          |
 | `LOG_FILE`               | `data/logs/app.log`  | 日志文件。单文件 1 MB，保留 3 份历史                     |
@@ -117,11 +129,11 @@ data/
 └── logs/app.log    # 日志（可再生，删了会自动重建）
 ```
 
-备份或换机器，**只拷 `data/` 就够了**；它不进版本库，也不会被 `git clean` 清掉。默认路径锚定在项目根，从任何目录启动都写回同一处；想放到外置盘，用环境变量覆盖 `UPLOAD_FOLDER` / `BBS_DB_FILE` / `LOG_FILE` 即可。
+备份或换机器，**只拷 `data/` 就够了**；它不进版本库，普通的 `git clean -fd` 也不会动它（只有 `-x` 才会连忽略文件一起删）。默认路径锚定在项目根，从任何目录启动都写回同一处；想放到外置盘，用环境变量覆盖 `UPLOAD_FOLDER` / `BBS_DB_FILE` / `LOG_FILE` 即可。
 
 ### 出错时看哪里
 
-带状态码的错误页（404 / 413 / 500）都会写进 `data/logs/app.log`，格式是 `时间 级别 模块: 消息`。上传报「超过上限」、页面报「服务器出错了」时，先看这个文件最后几行；文件滚满后会自动存成 `app.log.1`、`app.log.2`。
+413（请求体超限）与 500（未处理异常）会写进 `data/logs/app.log`，格式是 `时间 级别 模块: 消息`；404 只返回错误页、不记日志，避免被扫描器刷满。文件滚满后会自动存成 `app.log.1`、`app.log.2`。
 
 ### 帖子存在哪
 
@@ -131,9 +143,13 @@ data/
 
 备份时不用停服务，`sqlite3 data/bbs/posts.db ".backup data/bbs/posts.backup.db"` 就能拿到一致快照。
 
+### 帖子上的设备信息
+
+发帖时会把 `User-Agent` 压成「设备 · 浏览器 版本」存进帖子（如 `macOS · Chrome 142`、`iPhone · Safari 18.1`），列表里显示成设备胶囊；它记录的是**发帖那一刻**的设备，不随访问者变化。旧帖子没有这个字段，就只显示署名、时间与 IP。数据库在启动时用 `ALTER TABLE` 自动补 `device` 列，不需要手工迁移。
+
 ### 上传时的同名文件
 
-同名不会覆盖，也不会报错：第一个叫 `报告.pdf`，第二个落盘为 `报告(1).pdf`，第三个 `报告(2).pdf`，提示里会说「N 个同名文件已自动改名」。最多允许同一名字存在 100 份，超过会提示先清理。
+同名不会覆盖，也不会报错：第一个叫 `报告.pdf`，第二个落盘为 `报告(1).pdf`，第三个 `报告(2).pdf`，提示里会说「N 个同名文件已自动改名」。最多保留 100 份（原名 + `(1)`…`(99)`），再传同名会提示先清理。
 
 ### 局域网共享
 
@@ -144,6 +160,8 @@ export FLASK_HOST=0.0.0.0
 export FLASK_DEBUG=false      # 必须关闭
 python3 run.py
 ```
+
+放开监听后，页面顶栏下方会多出一条「局域网访问 `http://<本机IP>:<端口>`」，手机或其它电脑照着输入即可；仍监听 `127.0.0.1` 时这条不显示（局域网本来就连不上）。
 
 `Config.validate()` 会拒绝「调试模式 + 对外监听」这个组合：如果 `FLASK_DEBUG=true` 且 `FLASK_HOST` 不是 `127.0.0.1` / `localhost`，启动会直接报错退出。原因是 Werkzeug 的调试器能查看源码和调用栈，暴露到局域网等于把服务器交出去。
 
@@ -185,7 +203,7 @@ python -m pytest -k bbs    # 只跑帖子相关的用例
 | 运行全部测试 | 跑 `tests/` 全部用例，可在断点处查看变量 |
 | 调试当前测试文件 | 只跑当前打开的那个测试文件 |
 
-这些启动项都在 `env` 里写了 `FLASK_PORT` 与 `FLASK_MAX_CONTENT_LENGTH`，所以启动时不会再停下来要求输入端口和上传上限。
+三个服务启动项都在 `env` 里写了 `FLASK_PORT` 与 `FLASK_MAX_CONTENT_LENGTH`，所以启动时不会再停下来要求输入端口和上传上限；两个测试启动项不需要这两个变量。
 
-`.vscode/` 目前被 `.gitignore` 忽略，这些配置只在本机生效。如果想随仓库共享，删掉 `.gitignore` 里的 `.vscode` 那一行即可。
+`.vscode/launch.json` 与 `settings.json` 目前是**提交进仓库**的（`git ls-files .vscode` 能看到），方便换机器直接按 F5。若只想本机保留，把它们加进 `.gitignore` 再执行 `git rm -r --cached .vscode` 即可。
 
