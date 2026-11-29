@@ -1,4 +1,6 @@
-{# 帖子列表：分隔线列表，一屏能看更多条 #}
+{# 帖子列表：分隔线列表，一屏能看更多条。
+   标题、正文、署名/时间/IP/设备前各带一枚小图标，方便一眼扫读。 #}
+{% import "bbs/_icons.html" as icon with context %}
 <div class="post-list">
 
     {% for post in posts %}
@@ -6,7 +8,10 @@
 
         {# 标题与删除按钮同一行；删除是次要操作，桌面端 hover 才显现 #}
         <div class="post-head">
-            <h3 class="post-title">{{ post.title }}</h3>
+            <h3 class="post-title">
+                <span class="post-title-icon">{{ icon.svg("title", 15) }}</span>
+                <span class="post-title-text">{{ post.title }}</span>
+            </h3>
             {# page 让删除后停在原页；post-delete-form 是局部刷新的钩子 #}
             <form action="{{ url_for('bbs.delete_post', post_id=post.id, page=page) }}" method="post"
                 class="post-actions post-delete-form"
@@ -15,15 +20,29 @@
             </form>
         </div>
 
-        {# 元信息：署名 · 时间 · 来源 #}
+        {# 元信息：署名 · 时间 · IP · 发帖时的设备 #}
         <p class="post-meta">
-            <span class="post-author">{{ post.author or '匿名用户' }}</span>
-            <span class="dot">·</span>{{ post.timestamp }}
-            {% if post.ip %}<span class="dot">·</span>{{ post.ip }}{% endif %}
+            <span class="meta-item">
+                {{ icon.svg("user") }}<span class="post-author">{{ post.author or '匿名用户' }}</span>
+            </span>
+            <span class="meta-item">{{ icon.svg("clock") }}<span>{{ post.timestamp }}</span></span>
+            {% if post.ip %}
+            <span class="meta-item">{{ icon.svg("ip") }}<span>{{ post.ip }}</span></span>
+            {% endif %}
+            {% if post.device %}
+            <span class="meta-item meta-device" title="发布这条帖子时所用的设备">
+                {{ icon.svg("device") }}<span>{{ post.device }}</span>
+            </span>
+            {% endif %}
         </p>
 
         {# 正文保留原始换行；超长的内容先折叠，由 JS 补「展开全文」 #}
-        <div class="post-content">{{ post.content }}</div>
+        <div class="post-body">
+            <span class="post-content-icon">{{ icon.svg("content", 15) }}</span>
+            <div class="post-content-wrap">
+                <div class="post-content">{{ post.content }}</div>
+            </div>
+        </div>
 
     </div>
     {% else %}

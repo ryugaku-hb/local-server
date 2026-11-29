@@ -64,11 +64,33 @@
 }
 
 .post-title {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 0.45rem;
   margin: 0;
   font-size: 1.02rem;
   font-weight: 600;
   line-height: 1.45;
   letter-spacing: -0.005em;
+}
+
+/* 标题前的对话气泡：浅靛蓝底块，和正文的线性图标区分开 */
+.post-title-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0.12rem;
+  margin-top: 0.05rem;
+  color: #6366f1;
+  background-color: #eef2ff;
+  border-radius: 0.4rem;
+}
+
+.post-title-text {
+  min-width: 0;
   word-break: break-word;
 }
 
@@ -117,11 +139,37 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.68rem;
   margin: 0.3rem 0 0.55rem;
   font-size: 0.8125rem;
   color: #6b7280;
   font-variant-numeric: tabular-nums;
+}
+
+/* 每项「图标 + 文字」：图标不参与换行，文字过长时自己折 */
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+/* 发帖设备做成小胶囊，和 IP、时间这类纯文本拉开一点层次 */
+.meta-device {
+  padding: 0.1rem 0.45rem;
+  color: #4b5563;
+  background-color: #f4f5f7;
+  border-radius: 0.4rem;
+}
+
+.meta-device .post-icon {
+  color: #9aa1ad;
+}
+
+.post-icon {
+  display: block;
+  flex: 0 0 auto;
+  color: #a3aab6;
 }
 
 .post-author {
@@ -129,9 +177,29 @@
   font-weight: 500;
 }
 
+/* 旧的「·」分隔符已由弹性间距取代，保留规则以防其他模板沿用 */
 .post-meta .dot {
   margin: 0 0.15rem;
   color: #c7cbd4;
+}
+
+/* 正文前的小图标与文字左对齐；正文宽度仍占满剩余空间 */
+.post-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.post-content-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 0.28rem;
+  color: #b4bac5;
+}
+
+.post-content-wrap {
+  flex: 1;
+  min-width: 0;
 }
 
 /* 正文保留用户输入的换行与空格 */
