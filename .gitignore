@@ -172,4 +172,5 @@ cython_debug/
 
 cache
 .DS_Store
-.github
+# 放行 .github 以提交 CI 配置，只忽略本机的 Copilot 说明文件
+.github/copilot-instructions.md
