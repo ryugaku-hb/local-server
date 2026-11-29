@@ -45,6 +45,19 @@ def test_file_page_renders(client):
     assert client.get("/file/").status_code == 200
 
 
+def test_file_page_lists_allowed_formats(client, app):
+    """允许的格式要出现在页面上（提示文案与 accept 初筛都由它生成）。"""
+    html = client.get("/file/").get_data(as_text=True)
+    extensions = sorted(app.config["ALLOWED_EXTENSIONS"])
+
+    # 卡片右上角给出格式数量，避免用户翻文档才知道能传什么
+    assert f"支持 {len(extensions)} 种格式" in html
+    # 每个扩展名都要渲染成胶囊，且出现在 input 的 accept 里
+    for ext in extensions:
+        assert f'<span class="format-chip">{ext}</span>' in html
+        assert f".{ext}" in html
+
+
 def test_same_name_upload_gets_numbered_copy(client, app):
     """同名文件不覆盖，第二次落盘为 name(1).ext，并在提示里说明已改名。"""
     upload_root = Path(app.config["UPLOAD_FOLDER"])

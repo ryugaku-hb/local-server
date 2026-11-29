@@ -101,12 +101,17 @@ def create_app(config: type[Config]) -> Flask:
     app.register_blueprint(bbs_bp)  # BBS 公告板模块
 
     @app.context_processor
-    def inject_upload_limit() -> dict[str, str | int | None]:
-        """给模板提供单次请求大小上限：可读文案 + 字节数（供前端预检）。"""
+    def inject_upload_meta() -> dict[str, str | int | list[str] | None]:
+        """给模板提供上传相关的元信息：大小上限与允许的扩展名。
+
+        上限给出可读文案与字节数（前端做总量预检），
+        扩展名按字母排好序，页面据此提示「能传什么」，脚本据此提前拦掉不支持的文件。
+        """
         limit = app.config.get("MAX_CONTENT_LENGTH") or 0
         return {
             "max_upload_label": human_size(limit) if limit else None,
             "max_upload_bytes": limit or None,
+            "allowed_extensions": sorted(app.config.get("ALLOWED_EXTENSIONS") or []),
         }
 
     # 定义根路径路由，重定向到文件模块首页

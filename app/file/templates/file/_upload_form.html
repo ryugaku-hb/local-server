@@ -1,15 +1,19 @@
-{# 上传卡片：虚线投放框 + 已选文件清单 + 底部「上限提示 / 上传按钮」 #}
+{# 上传卡片：虚线投放框 + 格式提示 + 已选文件清单 + 底部「上限提示 / 上传按钮」 #}
 <section class="card">
     <div class="card-header">
         <h2>上传文件</h2>
+        <span class="muted">支持 {{ allowed_extensions | length }} 种格式</span>
     </div>
 
     <form method="post" action="{{ url_for('file.upload') }}" enctype="multipart/form-data" class="upload-form"
-        id="upload-form" data-max-bytes="{{ max_upload_bytes or '' }}">
+        id="upload-form" data-max-bytes="{{ max_upload_bytes or '' }}"
+        data-allowed="{{ allowed_extensions | join(',') }}">
 
         {# 原生 file 控件做视觉隐藏：点击 label、键盘 Tab、拖放都仍由它承载 #}
         <div class="dropzone" id="dropzone">
-            <input type="file" name="files" id="fileInput" multiple class="dropzone-input" />
+            {# accept 只做系统文件对话框的初筛，真正的校验仍在 allowed_file 与下面的脚本 #}
+            <input type="file" name="files" id="fileInput" multiple class="dropzone-input"
+                accept="{% for ext in allowed_extensions %}.{{ ext }}{% if not loop.last %},{% endif %}{% endfor %}" />
             <label class="dropzone-hit" id="dropzone-hit" for="fileInput">
                 <span class="dropzone-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -24,11 +28,20 @@
             </label>
         </div>
 
+        {# 允许的格式：来自 app/__init__.py 的 context processor，与后端白名单同源 #}
+        <p class="format-hint" id="format-hint">
+            <span class="format-label">支持格式</span>
+            {% for ext in allowed_extensions %}<span class="format-chip">{{ ext }}</span>{% endfor %}
+        </p>
+
+        {# 选了不支持的文件时由 upload-form.js 填入文案并显示 #}
+        <p class="format-warn" id="format-warn" hidden></p>
+
         {# 已选文件：由 upload-form.js 渲染，未选时保持 hidden #}
         <ul class="selected-list" id="selected-list" hidden></ul>
 
         <div class="upload-actions">
-            {# 上限提示：来自 app/__init__.py 的 context processor，避免传完才发现超限 #}
+            {# 上限提示：与格式提示同源，避免传完才发现超限 #}
             <span class="muted" id="upload-hint" aria-live="polite">
                 {% if max_upload_label %}单次上传总大小上限 {{ max_upload_label }}{% else %}支持多选文件{% endif %}
             </span>

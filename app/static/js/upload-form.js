@@ -1,5 +1,5 @@
 /**
- * 上传框交互：点击/拖放添加文件、逐个移除、总量超限预检。
+ * 上传框交互：点击/拖放添加文件、格式预检、逐个移除、总量超限预检。
  *
  * 原生 <input type="file"> 视觉隐藏，但仍是真正的提交载体：
  * 每次增删都重建一个 DataTransfer 再赋回 input.files，
@@ -15,12 +15,21 @@
   const hint = document.getElementById("upload-hint");
   const title = document.getElementById("dropzone-title");
   const submit = document.getElementById("upload-submit");
+  const warn = document.getElementById("format-warn");
   const maxBytes = Number(form.dataset.maxBytes || 0);
+  // 与后端 ALLOWED_EXTENSIONS 同源，由模板写进 data-allowed
+  const allowed = new Set((form.dataset.allowed || "").split(",").filter(Boolean));
   const baseHint = hint.textContent.trim();
   const baseTitle = title.textContent;
 
   /** 当前待上传的文件（数组形式，便于按索引删除与去重） */
   const picked = [];
+
+  /** 取小写扩展名；没有扩展名返回空串（与后端 allowed_file 判定一致） */
+  function extensionOf(name) {
+    const dot = name.lastIndexOf(".");
+    return dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
+  }
 
   /** 与后端 human_size 对齐的容量格式：1024 进制、6 位有效数字 */
   function formatSize(bytes) {
@@ -36,14 +45,30 @@
 
   const totalBytes = () => picked.reduce((sum, file) => sum + file.size, 0);
 
+  /** 把文件加入待传清单，返回被拒的文件名（格式不在白名单或重复） */
   function addFiles(fileList) {
+    const rejected = [];
     for (const file of Array.from(fileList)) {
+      if (!allowed.has(extensionOf(file.name))) {
+        rejected.push(file.name);
+        continue;
+      }
       // 同名同大小同修改时间视为同一个文件，避免重复堆叠
       const exists = picked.some(
         (item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified,
       );
       if (!exists) picked.push(file);
     }
+    return rejected;
+  }
+
+  /** 展示被拒文件：明确说清「没加进来」而不是静默吞掉 */
+  function showRejected(rejected) {
+    warn.hidden = rejected.length === 0;
+    warn.textContent =
+      rejected.length > 0
+        ? `已忽略 ${rejected.length} 个不支持的文件：${rejected.join("、")}`
+        : "";
   }
 
   /** 把 picked 数组同步回原生 input，提交时才带上这些文件 */
@@ -99,7 +124,7 @@
   }
 
   input.addEventListener("change", () => {
-    addFiles(input.files);
+    showRejected(addFiles(input.files));
     syncInput();
     render();
   });
@@ -127,7 +152,7 @@
     event.preventDefault();
     dropzone.classList.remove("is-dragover");
     if (event.dataTransfer.files.length === 0) return;
-    addFiles(event.dataTransfer.files);
+    showRejected(addFiles(event.dataTransfer.files));
     syncInput();
     render();
   });

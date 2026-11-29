@@ -271,6 +271,43 @@ body {
   border: 0;
 }
 
+/* 允许的格式：一行可换行的小胶囊，与后端白名单同源 */
+.format-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.7rem 0 0;
+}
+
+.format-label {
+  margin-right: 0.15rem;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+}
+
+.format-chip {
+  padding: 0.08rem 0.4rem;
+  color: #4b5563;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  background-color: #f6f7fa;
+  border: 1px solid var(--app-line-soft);
+  border-radius: 0.35rem;
+}
+
+/* 已选文件后投放框收窄，格式清单收起，把版面留给文件列表 */
+.dropzone.is-compact ~ .format-hint {
+  display: none;
+}
+
+/* 选了不支持的格式：红色提示，文件不会进入清单 */
+.format-warn {
+  margin: 0.6rem 0 0;
+  color: #b42318;
+  font-size: 0.8rem;
+}
+
 /* 已选文件清单 */
 .selected-list {
   display: grid;
