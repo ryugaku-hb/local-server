@@ -1,86 +1,174 @@
-/* 闪现消息的外部容器样式 */
-/* 设置为固定定位，确保不随页面滚动；位置在页面中上部居中 */
+/* 全局提示（flash）：右下角浮层
+   设计要点：白卡 + 分类色图标块 + 底部 3px 倒计时进度条；
+   悬停时暂停，6 秒后自动收起，也可以点关闭按钮手动关掉。 */
+
 .flash-container {
-  position: fixed; /* 固定定位，脱离文档流 */
-  top: 20px; /* 距离页面顶部 20 像素 */
-  left: 50%; /* 水平居中 */
-  transform: translateX(-50%); /* 调整水平居中对齐 */
-
-  z-index: 1055; /* 保证在页面其他元素之上显示 */
-  min-width: 300px; /* 最小宽度，确保消息框不会太窄 */
-  max-width: 600px; /* 最大宽度，防止太宽影响阅读 */
-
-  pointer-events: none; /* 容器本身不响应鼠标事件，不挡后面内容 */
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(400px, calc(100vw - 32px));
+  pointer-events: none; /* 容器不挡鼠标，卡片本身再放开 */
 }
 
-/* 基础外观：即使 Bootstrap CDN 不可用，提示框也保持可读 */
 .flash-message {
-  margin-bottom: 0.5rem;
-  padding: 0.6rem 2.25rem 0.6rem 0.85rem;
-  font-size: 0.875rem;
-  border: 1px solid transparent;
-  border-radius: 0.375rem;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  /* 每个分类只覆盖这一个变量，图标块与进度条颜色都跟着走 */
+  --flash-accent: #4f46e5;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  column-gap: 10px;
+  padding: 12px 10px 14px 12px;
+  overflow: hidden;
+  color: var(--app-fg, #16181d);
+  background: #ffffff;
+  border: 1px solid var(--app-line, #e6e8ee);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 14px 32px rgba(16, 24, 40, 0.12);
   pointer-events: auto;
-  animation: fadeIn 0.4s ease;
-  transition: opacity 0.5s ease, transform 0.5s ease;
-  opacity: 0.8 !important;
-  transform: translateY(0);
+  animation: flash-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.flash-message.fade-out {
-  opacity: 0 !important;
-  transform: translateY(-10px);
+/* 图标块：分类色实心方块配白色线性图标，比 emoji 更稳定也更克制 */
+.flash-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  color: #ffffff;
+  background: var(--flash-accent);
+  border-radius: 8px;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-/* 分类配色：两段类名，避免被其它基础样式覆盖 */
-.flash-message.flash-success {
-  color: #0f5132;
-  background-color: #d1e7dd;
-  border-color: #badbcc;
+.flash-icon svg {
+  display: block;
+  width: 15px;
+  height: 15px;
 }
 
-.flash-message.flash-warning {
-  color: #664d03;
-  background-color: #fff3cd;
-  border-color: #ffecb5;
+.flash-text {
+  margin: 0;
+  /* 中文按标点换行，不把词拆成两半；超长文件名才允许硬断 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-size: 0.8438rem;
+  line-height: 1.6;
+  letter-spacing: 0.005em;
 }
 
-.flash-message.flash-danger {
-  color: #842029;
-  background-color: #f8d7da;
-  border-color: #f5c2c7;
-}
-
-/* 关闭按钮：文字 × ，不依赖图标字体或 Bootstrap */
+/* 关闭按钮：无底色，悬停才显形，避免和正文抢注意力 */
 .flash-close {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.6rem;
-  padding: 0 0.25rem;
-  font-size: 1.05rem;
-  line-height: 1.2;
-  color: inherit;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #9ca3af;
   background: none;
   border: 0;
+  border-radius: 6px;
   cursor: pointer;
-  opacity: 0.65;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.flash-close svg {
+  width: 13px;
+  height: 13px;
 }
 
 .flash-close:hover {
-  opacity: 1;
+  color: var(--app-fg, #16181d);
+  background: var(--app-line-soft, #eff1f5);
 }
 
-.flash-message {
-  position: relative;
+/* 倒计时进度条：与脚本里的 6 秒同步，悬停时由脚本暂停 */
+.flash-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--flash-accent);
+  opacity: 0.9;
+  transform-origin: left center;
+  animation: flash-bar 6s linear forwards;
+}
+
+/* ---------- 分类配色 ---------- */
+
+.flash-message.flash-success {
+  --flash-accent: #15803d;
+}
+
+.flash-message.flash-warning {
+  --flash-accent: #b54708;
+}
+
+.flash-message.flash-danger {
+  --flash-accent: #b42318;
+}
+
+/* 收起：先淡出并轻微下移，动画结束后由脚本移除节点 */
+.flash-message.is-leaving {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+  animation: none;
+}
+
+/* 悬停时暂停进度条，读长文案时不会刚看到就消失 */
+.flash-message:hover .flash-bar {
+  animation-play-state: paused;
+}
+
+@keyframes flash-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes flash-bar {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 小屏：左右贴边，底部留出安全间距 */
+@media (max-width: 640px) {
+  .flash-container {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+
+/* 尊重系统的「减少动效」设置 */
+@media (prefers-reduced-motion: reduce) {
+  .flash-message,
+  .flash-bar {
+    animation: none;
+  }
+
+  .flash-message.is-leaving {
+    transition-duration: 0.01s;
+  }
 }

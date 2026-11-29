@@ -97,7 +97,7 @@ def upload_handler() -> BaseResponse:
     if "files" not in request.files:
         # 没有文件字段，提示用户选择文件
         flash(
-            message="⚠️ 请求中没有文件字段。", category="warning"
+            message="没有收到文件，请重新选择后上传。", category="warning"
         )  # flash(message, category): 在下一个请求中显示消息，category 用于区分消息类型
         return redirect(request.url)
 
@@ -107,7 +107,7 @@ def upload_handler() -> BaseResponse:
     # 检查用户是否选择了文件
     if not files or all(file.filename == "" for file in files):
         # 没有选择文件，提示用户
-        flash(message="⚠️ 未选择文件，请选择文件。", category="warning")
+        flash(message="还没有选择文件，请先选择要上传的文件。", category="warning")
         return redirect(request.url)
 
     # 初始化结果计数
@@ -176,14 +176,14 @@ def _summarize_upload(
     problems = len(failed) + len(rejected)
 
     if total == 0:
-        return "⚠️ 未收到任何文件。", "warning"
+        return "没有收到任何文件。", "warning"
 
     # 改名不是失败，但要让用户知道落盘的名字变了
     rename_note = f"（{len(renamed)} 个同名文件已自动改名）" if renamed else ""
 
     if problems == 0:
         return (
-            f"✅ {len(succeeded)} 个文件上传成功：{_join_names(succeeded)}{rename_note}",
+            f"{len(succeeded)} 个文件上传成功：{_join_names(succeeded)}{rename_note}",
             "success",
         )
 
@@ -195,9 +195,9 @@ def _summarize_upload(
     detail = "；".join(reasons)
 
     if not succeeded:
-        return f"❌ {problems} 个文件上传失败（{detail}）", "danger"
+        return f"{problems} 个文件上传失败（{detail}）", "danger"
 
     return (
-        f"⚠️ {len(succeeded)} 个成功，{problems} 个失败（{detail}）{rename_note}",
+        f"{len(succeeded)} 个文件上传成功，{problems} 个失败（{detail}）{rename_note}",
         "warning",
     )

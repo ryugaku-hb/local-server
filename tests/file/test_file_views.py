@@ -22,7 +22,7 @@ def test_multi_file_upload_emits_single_flash(client, app):
     assert len(flashes) == 1
     category, message = flashes[0]
     assert category == "warning"
-    assert "2 个成功" in message and "1 个失败" in message
+    assert "2 个文件上传成功" in message and "1 个失败" in message
 
 
 def test_upload_rejects_name_with_separator(client):

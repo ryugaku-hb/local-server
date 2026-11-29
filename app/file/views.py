@@ -68,11 +68,11 @@ def delete(filename: str):
     if result.success:
         if fragment:
             return file_list_fragment()
-        flash(message=f"✅ 文件 {result.filename} 删除成功！", category="success")
+        flash(message=f"文件 {result.filename} 已删除。", category="success")
         return redirect(url_for("file.index"))
 
-    message = f"删除文件 {result.filename} 失败！错误：{result.error}"
+    message = f"删除文件 {result.filename} 失败：{result.error}"
     if fragment:
         return jsonify({"error": message}), 409
-    flash(message=f"❌ {message}", category="danger")
+    flash(message=message, category="danger")
     return redirect(url_for("file.index"))

@@ -1,12 +1,49 @@
 {% with messages = get_flashed_messages(with_categories=True) %}
 {% if messages %}
-{# 固定定位在页面上方，不随滚动移动；pointer-events 由样式文件处理 #}
+{# 右下角浮层提示：白卡 + 彩色图标块 + 底部进度条，不遮挡顶栏与正文 #}
 <div class="flash-container">
     {% for (category, message) in messages %}
-    {# flash-<category> 决定配色：success / warning / danger #}
     <div class="flash-message flash-{{ category }}" role="alert">
-        {{ message }}
-        <button type="button" class="flash-close" aria-label="关闭提示">×</button>
+        {# 图标按分类切换：成功打勾、失败叹号、警告叹号，其余交给默认信息图标 #}
+        <span class="flash-icon" aria-hidden="true">
+            {% if category == "success" %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="m4.5 12.5 5 5L19.5 7" />
+            </svg>
+            {% elif category == "danger" %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="m6.5 6.5 11 11" />
+                <path d="m17.5 6.5-11 11" />
+            </svg>
+            {% elif category == "warning" %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 6.5v6.5" />
+                <path d="M12 17v.2" />
+            </svg>
+            {% else %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 11v6" />
+                <path d="M12 7.2v.2" />
+            </svg>
+            {% endif %}
+        </span>
+
+        <p class="flash-text">{{ message }}</p>
+
+        <button type="button" class="flash-close" aria-label="关闭提示">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m7 7 10 10" />
+                <path d="m17 7-10 10" />
+            </svg>
+        </button>
+
+        {# 进度条：与自动消失的 6 秒同步，鼠标悬停时暂停 #}
+        <span class="flash-bar" aria-hidden="true"></span>
     </div>
     {% endfor %}
 </div>
