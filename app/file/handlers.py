@@ -1,19 +1,19 @@
 """
 文件模块处理函数
 
-此模块包含文件上传/下载功能的业务逻辑处理函数：
+此模块包含文件上传功能的业务逻辑处理函数：
 - index_page:       显示文件列表页面
 - upload_handler:   处理文件上传
-- download_handler: 处理文件下载
-- delete_handler:   处理文件删除
+
+下载与删除的响应逻辑在 views.py 里，这里不再保留纯转发的壳。
 
 所有函数都使用 Flask 的 flash 消息提供用户反馈，并进行适当的输入验证。
 """
 
-from flask import Response, flash, redirect, render_template, request, url_for
+from flask import flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response as BaseResponse
 
-from .file_operations import delete_file, download_file, save_file
+from .file_operations import save_file
 from .utils import (allowed_file, ensure_upload_folder_exists, get_file_size,
                     get_files)
 
@@ -177,47 +177,3 @@ def _summarize_upload(
     )
 
 
-def download_handler(filename: str) -> Response:
-    """文件下载处理函数
-
-    根据文件名提供文件下载服务。
-    如果文件不存在，file_operations.download_file 会处理错误。
-
-    Args:
-        filename (str): 要下载的文件名
-
-    Returns:
-        Response: Flask 响应对象，包含文件数据或错误页面
-    """
-    return download_file(filename)
-
-
-def delete_handler(filename: str) -> BaseResponse:
-    """文件删除处理函数
-
-    删除指定的文件并提供用户反馈。
-    处理删除成功和失败的情况。
-
-    Args:
-        filename (str): 要删除的文件名
-
-    Returns:
-        BaseResponse: 重定向响应
-
-    Note:
-        删除操作不可逆，成功后显示成功消息，失败时显示错误详情
-    """
-    result = delete_file(filename)
-
-    if result.success:
-        flash(
-            message=f"✅ 文件 {result.filename} 删除成功！",
-            category="success",
-        )
-    else:
-        flash(
-            message=f"❌ 删除文件 {result.filename} 失败！错误：{result.error}",
-            category="danger",
-        )
-
-    return redirect(url_for("file.index"))
