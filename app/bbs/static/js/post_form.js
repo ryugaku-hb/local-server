@@ -56,9 +56,42 @@ function deleteByFetch(form) {
     .then(function (html) {
       replacePostArea(html);
       showStatus(document.getElementById("post-status"), "ok", "已删除，列表已更新");
+      // 与文件页一致：右下角再弹一条，页面没动也能一眼看到结果
+      if (window.showToast) window.showToast("success", "帖子已删除");
     })
     .catch(function (error) {
-      showStatus(document.getElementById("post-status"), "error", error.message || "删除失败，请重试");
+      // 整页刷新会吞掉提示并跳回顶部，改成原地报错 + 静默同步一次列表
+      const text = error.message || "删除失败，请重试";
+      showStatus(document.getElementById("post-status"), "error", text);
+      if (window.showToast) window.showToast("danger", text);
+      resyncPostArea();
+    });
+}
+
+/**
+ * 出错后重新拉一次当前页，只替换帖子区。
+ *
+ * 保持页码、滚动位置和刚弹出的提示，只让列表回到服务端的真实状态；
+ * 拿不到新片段时才退回整页刷新。
+ */
+function resyncPostArea() {
+  fetch(window.location.href, { credentials: "same-origin", cache: "no-store" })
+    .then(function (response) {
+      if (!response.ok) throw new Error("同步列表失败");
+      return response.text();
+    })
+    .then(function (html) {
+      const current = document.getElementById("post-area");
+      const holder = document.createElement("div");
+      holder.innerHTML = html;
+      const fresh = holder.querySelector("#post-area");
+      if (!current || !fresh) throw new Error("找不到帖子区");
+      fresh.classList.add("anim-swap");
+      current.replaceWith(fresh);
+      collapseLongPosts(fresh);
+    })
+    .catch(function () {
+      window.location.reload();
     });
 }
 
