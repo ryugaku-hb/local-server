@@ -118,6 +118,8 @@
                         {{ file_icon(filename) }}
                         <a href="{{ url_for('file.download', filename=filename) }}" class="file-name"
                             title="{{ filename }}"><span class="file-name-text">{{ filename }}</span></a>
+                        {# 手机端隐藏「大小」列后，把大小挪到名字下面 #}
+                        <span class="file-size-inline">{{ get_file_size(filename) }}</span>
                     </span>
                 </td>
                 <td>{{ get_file_size(filename) }}</td>

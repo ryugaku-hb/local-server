@@ -628,6 +628,72 @@ button.selected-remove:focus {
   }
 }
 
+/* 手机端的文件大小：桌面上单独的列已经展示，这里只在窄屏出现 */
+.file-size-inline {
+  display: none;
+}
+
+/* 触屏没有 hover，也不该指望悬停滚动：直接折行显示完整名字 */
+@media (max-width: 640px), (hover: none) {
+  .file-name,
+  .file-name.is-clipped {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .file-name-text {
+    white-space: normal;
+  }
+
+  .file-name.is-clipped:hover .file-name-text,
+  .file-name.is-clipped:focus-visible .file-name-text {
+    animation: none;
+  }
+}
+
+/* 窄屏：把「大小」列并到名字下方，宽度全让给文件名 */
+@media (max-width: 640px) {
+  .file-table th:nth-child(2),
+  .file-table td:nth-child(2) {
+    display: none;
+  }
+
+  .file-table th:last-child,
+  .file-table td:last-child {
+    width: 4.25rem;
+  }
+
+  .file-cell {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    grid-template-areas:
+      "icon name"
+      "icon size";
+    align-items: center;
+    column-gap: 0.55rem;
+    row-gap: 0.15rem;
+  }
+
+  .file-cell .file-icon {
+    align-self: center;
+    grid-area: icon;
+  }
+
+  .file-cell .file-name {
+    grid-area: name;
+  }
+
+  .file-size-inline {
+    display: block;
+    grid-area: size;
+    font-size: 0.78rem;
+    color: var(--app-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* 分类配色：只改两个变量，形状由模板里的 SVG 决定 */
 .file-icon--pdf {
   --file-icon-fg: #b42318;
