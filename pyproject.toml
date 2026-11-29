@@ -13,3 +13,5 @@ select = ["E4", "E7", "E9", "F"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# 让裸 `pytest` 也能导入仓库根目录的 app 包（CI 里不装成包）
+pythonpath = ["."]
