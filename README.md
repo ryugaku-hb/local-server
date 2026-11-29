@@ -58,7 +58,8 @@ local-server/
 │   │   ├── runtime.py              # 主/子进程分别取运行时配置
 │   │   └── cli.py                  # 交互式输入端口与上传大小限制
 │   │
-│   ├── static/                     # 公共静态资源（css / js）
+│   ├── utils.py                    # 公共小工具（容量格式化等）
+│   ├── static/                     # 公共静态资源（css / js），base.html 统一引入
 │   └── templates/                  # 公共模板（base.html、error.html、flash 消息片段）
 │
 ├── cache/                  # 运行时数据（已 ignore，不入版本库）
@@ -67,7 +68,7 @@ local-server/
 │   └── bbs/posts.json      # 帖子数据
 │
 ├── .github/workflows/      # CI（ruff + pytest）
-├── tests/                  # pytest 用例
+├── tests/                  # pytest 用例，file/ bbs/ config/ 与源码镜像
 ├── venv/                   # Python 虚拟环境（已 ignore）
 ├── LICENSE
 └── README.md
@@ -128,7 +129,7 @@ python -m pytest -k bbs    # 只跑帖子相关的用例
 
 推送 `dev` / `main` 或开 PR 时，`.github/workflows/ci.yml` 会自动跑 `ruff check` 和 `pytest`——本地忘了跑也能被兜住。
 
-新增功能时建议先补用例：路径守卫、扩展名白名单、帖子 ID 与删除逻辑、错误页与日志落盘都已经有覆盖，改动时能被立即发现。
+新增功能时建议先补用例：路径守卫、扩展名白名单、帖子 ID 与删除逻辑、错误页与日志落盘都已经有覆盖，改动时能被立即发现。`tests/` 与源码镜像：`tests/file/`、`tests/bbs/`、`tests/config/`，跨模块的错误页与全局夹具放在 `tests/` 根下。
 
 ### 在 VS Code 里启动
 
