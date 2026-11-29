@@ -165,13 +165,17 @@ def get_file_size(filename: str) -> str:
 
 
 def get_files() -> list[str]:
-    """获取上传目录中的所有非隐藏文件列表。
+    """获取上传目录中的所有非隐藏文件列表，最新的排在最前面。
 
-    扫描上传目录，返回所有不以点（.）开头的文件名。
-    隐藏文件（如系统文件或临时文件）会被过滤掉。
+    扫描上传目录，返回所有不以点（.）开头的普通文件名。
+    隐藏文件（如系统文件或临时文件）与子目录会被过滤掉。
+
+    排序按文件的修改时间倒序：上传写入即产生新的修改时间，
+    所以列表顺序就是上传先后，最新上传的在最上面；
+    时间完全相同时（同一批次写入）再按文件名升序，保证顺序稳定。
 
     Returns:
-        list[str]: 非隐藏文件的文件名列表，按目录顺序排列。
+        list[str]: 非隐藏文件的文件名列表，最新上传的在最前。
 
     Note:
         此函数不递归扫描子目录，只处理上传目录的直接内容。
@@ -179,10 +183,21 @@ def get_files() -> list[str]:
     # 过滤隐藏文件与子目录：目录不该出现在下载列表里，
     # 否则点进去会 404，体积列也会显示成目录占用的字节数
     upload_root = Config.UPLOAD_FOLDER
-    files = [
-        f
-        for f in os.listdir(upload_root)
-        if not f.startswith(".") and os.path.isfile(os.path.join(upload_root, f))
-    ]
 
-    return files
+    entries: list[tuple[int, str]] = []
+    for name in os.listdir(upload_root):
+        if name.startswith("."):
+            continue
+        path = os.path.join(upload_root, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            # 纳秒精度：同一秒内连传多个文件也能分出先后
+            stamp = os.stat(path).st_mtime_ns
+        except OSError:
+            stamp = 0
+        entries.append((stamp, name))
+
+    # 负数让时间倒序，名字顺手做稳定的同时间兜底
+    entries.sort(key=lambda item: (-item[0], item[1].casefold()))
+    return [name for _, name in entries]

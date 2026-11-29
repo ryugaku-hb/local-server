@@ -1,6 +1,8 @@
 """文件视图层测试：上传汇总、同名自动改名、非法文件名被拒、页面可渲染。"""
 
 import io
+import os
+import time
 from pathlib import Path
 
 
@@ -128,3 +130,22 @@ def test_file_list_maps_extension_to_icon(client, app):
     assert 'file-icon file-icon--video' in html
     assert 'file-icon file-icon--md' in html
     assert 'file-icon file-icon--file' in html
+
+
+def test_file_list_sorts_newest_first(client, app):
+    """列表按上传时间倒序：最新写的排最前，并给出排序提示。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    older = upload_root / "older.txt"
+    newer = upload_root / "newer.txt"
+    older.write_text("a", encoding="utf-8")
+    newer.write_text("b", encoding="utf-8")
+
+    # 显式拉开修改时间，避免依赖写入顺序造成的秒级抖动
+    now = time.time()
+    os.utime(older, (now - 90, now - 90))
+    os.utime(newer, (now, now))
+
+    html = client.get("/file/").get_data(as_text=True)
+
+    assert html.index("newer.txt") < html.index("older.txt")
+    assert "最新上传在前" in html

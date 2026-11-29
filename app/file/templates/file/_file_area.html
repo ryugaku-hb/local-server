@@ -95,7 +95,9 @@
 <div class="file-area" id="file-area">
     <div class="card-header">
         <h2>可供下载的文件</h2>
-        {% if files %}<span class="muted">共 {{ files | length }} 个</span>{% endif %}
+        {% if files %}
+        <span class="muted">共 {{ files | length }} 个{% if files | length > 1 %} · 最新上传在前{% endif %}</span>
+        {% endif %}
     </div>
 
     {% if files %}
