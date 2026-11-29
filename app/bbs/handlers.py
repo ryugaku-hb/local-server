@@ -2,10 +2,10 @@
 BBS 处理函数：把 HTTP 输入交给业务层与持久化层
 
 - index_page:          渲染帖子列表
-- new_post_handler:    校验 → 落库 → 反馈（AJAX 时返回列表片段）
+- new_post_handler:    校验 → 落库 → 重定向回列表（PRG）
 - delete_post_handler: 按 ID 删除并反馈
 
-字段长度上限与校验规则在 service.py，读写 JSON 在 repository.py，
+字段长度上限与校验规则在 service.py，读写 SQLite 在 repository.py，
 这里只负责取参数、调服务、把结果翻成 flash。
 """
 
@@ -17,11 +17,17 @@ from flask import current_app, flash, redirect, render_template, request, url_fo
 from werkzeug.wrappers import Response as BaseResponse
 
 from .repository import PostRepository
-from .service import create_post, validate_post_input
+from .service import (
+    MAX_AUTHOR_CHARS,
+    MAX_CONTENT_CHARS,
+    MAX_TITLE_CHARS,
+    create_post,
+    validate_post_input,
+)
 
 logger = logging.getLogger(__name__)
 
-# 每页帖子数：卡片式布局下 10 条一页在手机上也不会太长
+# 每页帖子数：列表式布局下 10 条一页，手机上也不会滚太久
 PAGE_SIZE = 10
 
 
@@ -46,8 +52,9 @@ def _current_page(pages: int) -> int:
 def index_page() -> str:
     """BBS 首页处理函数
 
-    获取所有帖子并渲染首页模板。
-    按时间倒序显示，最新的帖子在前。
+    取当前页帖子并渲染首页模板。
+    按时间倒序显示，最新的帖子在前；字段长度上限一并传给模板，
+    让前端 maxlength 与后端校验保持同一份来源。
 
     Returns:
         str: 渲染后的 HTML 页面
@@ -62,7 +69,14 @@ def index_page() -> str:
         page = _current_page(pages)
         posts = repo.list_posts(limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
         return render_template(
-            "bbs/index.html", posts=posts, page=page, pages=pages, total=total
+            "bbs/index.html",
+            posts=posts,
+            page=page,
+            pages=pages,
+            total=total,
+            max_title=MAX_TITLE_CHARS,
+            max_content=MAX_CONTENT_CHARS,
+            max_author=MAX_AUTHOR_CHARS,
         )
     except Exception as e:
         # 处理可能的数据库 / 文件读取错误
@@ -107,18 +121,9 @@ def new_post_handler() -> Union[str, BaseResponse]:
         repo = _get_post_repo()
         create_post(repo, title, content, author, ip)
 
-        # 检查是否为 AJAX 请求
-        is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
-
-        if is_ajax:
-            # AJAX 请求：返回部分 HTML 用于动态更新
-            posts = repo.list_posts(limit=PAGE_SIZE)
-            html = render_template("bbs/_post_list.html", posts=posts)
-            return html
-        else:
-            # 普通表单提交：重定向到首页
-            flash("帖子发布成功！", "success")
-            return redirect(url_for("bbs.index"))
+        # PRG：提交成功后重定向回列表，刷新页面不会重复发帖
+        flash("帖子发布成功！", "success")
+        return redirect(url_for("bbs.index"))
 
     except ValueError as e:
         # 字段内容不合法属于可预期的业务错误

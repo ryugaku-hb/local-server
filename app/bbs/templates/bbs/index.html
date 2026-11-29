@@ -1,51 +1,49 @@
 {% extends "base.html" %}
 
 {% block title %}
-BBS 首页
+BBS · 留言板
 {% endblock title %}
 
 {% block extra_css %}
-{# 引入 BBS 特定样式文件 #}
+{# BBS 页面样式：自带布局与控件样式，不依赖 Bootstrap 也能正常显示 #}
 <link rel="stylesheet" href="{{ url_for('bbs.static', filename='css/styles.css') }}" />
 {% endblock extra_css %}
 
-{# 主体内容区域 #}
-{# 重写 base.html 中的 content 块 #}
 {% block content %}
+<div class="bbs-wrap">
 
-{# 插入 flash 消息提示模块 #}
-{% include "_flash_messages.html" %}
+    {% include "_flash_messages.html" %}
 
-{# 发帖表单 #}
-<div id="new-post-form-container">{% include "bbs/_new_post_form.html" %}</div>
+    <header class="bbs-header">
+        <h1 class="bbs-title">留言板</h1>
+        <p class="bbs-subtitle">同一个局域网里的设备都能看到这里的帖子。</p>
+    </header>
 
-<hr class="cool-hr">
+    {# 发帖区常驻在列表上方，两行输入即可发布，不占整屏 #}
+    {% include "bbs/_new_post_form.html" %}
 
-{# 帖子列表 #}
-<div id="post-list-container">{% include "bbs/_post_list.html" %}</div>
+    {# 列表头：总数、页码与翻页放同一行，长列表滚动时仍有上下文 #}
+    <div class="list-header">
+        <span class="list-meta">
+            共 {{ total }} 条{% if pages > 1 %} · 第 {{ page }} / {{ pages }} 页{% endif %}
+        </span>
+        {% if pages > 1 %}
+        <nav class="pager" aria-label="帖子分页">
+            {% if page > 1 %}
+            <a class="pager-link" href="{{ url_for('bbs.index', page=page - 1) }}">← 上一页</a>
+            {% endif %}
+            {% if page < pages %}
+            <a class="pager-link" href="{{ url_for('bbs.index', page=page + 1) }}">下一页 →</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </div>
 
-{# 分页：每页条数由 handlers.PAGE_SIZE 决定，页码与总数来自 index_page #}
-{% if pages > 1 %}
-<nav class="mt-4" aria-label="帖子分页">
-    <ul class="pagination justify-content-center align-items-center">
-        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-            <a class="page-link" href="{{ url_for('bbs.index', page=page - 1) }}">上一页</a>
-        </li>
-        <li class="page-item disabled">
-            <span class="page-link">第 {{ page }} / {{ pages }} 页 · 共 {{ total }} 条</span>
-        </li>
-        <li class="page-item {% if page >= pages %}disabled{% endif %}">
-            <a class="page-link" href="{{ url_for('bbs.index', page=page + 1) }}">下一页</a>
-        </li>
-    </ul>
-</nav>
-{% elif total %}
-<p class="text-center text-secondary mt-4">共 {{ total }} 条</p>
-{% endif %}
+    {% include "bbs/_post_list.html" %}
 
+</div>
 {% endblock content %}
 
 {% block extra_js %}
-{# 引入 BBS 相关的 JavaScript 文件 #}
 <script src="{{ url_for('bbs.static', filename='js/post_form.js') }}"></script>
 {% endblock extra_js %}
