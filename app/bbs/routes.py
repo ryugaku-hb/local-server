@@ -1,16 +1,25 @@
 """
-BBS 模块路由定义
+BBS 模块的蓝图与路由
 
-此模块定义了 BBS（公告板系统）的 URL 路由，包括：
-- 首页：显示帖子列表
-- 新帖发布：处理新帖子创建
-- 删除帖子：删除指定帖子
+Blueprint 定义和视图放在同一文件：前缀、模板与静态目录一眼可见，
+`__init__.py` 只负责把 bbs_bp 暴露给 create_app。
 
-所有路由都绑定到 "bbs" Blueprint，URL 前缀为 /bbs。
+- 名称: bbs（url_for 写作 bbs.index / bbs.new_post）
+- 前缀: /bbs
+- 模板: 本模块下的 templates/，静态资源: 本模块下的 static/
 """
 
-from . import bbs_bp
+from flask import Blueprint
+
 from .handlers import delete_post_handler, index_page, new_post_handler
+
+bbs_bp = Blueprint(
+    "bbs",
+    __name__,
+    url_prefix="/bbs",
+    template_folder="templates",
+    static_folder="static",
+)
 
 
 @bbs_bp.route("/", methods=["GET"])

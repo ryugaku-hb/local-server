@@ -1,64 +1,53 @@
 """
-文件模块路由定义
+文件模块的蓝图与路由
 
-此模块定义了文件上传/下载功能的 URL 路由，包括：
-- 首页：显示文件列表
-- 上传：处理文件上传
-- 下载：提供文件下载
-- 删除：删除指定文件
+Blueprint 定义和视图放在同一文件：前缀、模板目录一眼可见，也不必再从
+`__init__.py` 反向 import bp。
 
-所有路由都绑定到 "file" Blueprint，URL 前缀为 /file。
+- 名称: file（url_for 写作 file.index / file.upload）
+- 前缀: /file
+- 模板: 本模块下的 templates/（本模块无静态资源，故不声明 static_folder）
 """
 
-from . import file_bp
+from flask import Blueprint
+
 from .handlers import (delete_handler, download_handler, index_page,
                        upload_handler)
 
-# 绑定 Blueprint 路由和视图处理函数
-# Blueprint 名为 "file"，挂载在 url_prefix="/file"
+file_bp = Blueprint(
+    "file",
+    __name__,
+    url_prefix="/file",
+    template_folder="templates",
+)
+
 
 # 实际访问路径
-# /file/                    -> index_page()               -> 文件列表页面
-# /file/upload              -> upload_handler()           -> 文件上传处理
-# /file/download/<filename> -> download_handler(filename) -> 文件下载
-# /file/delete/<filename>   -> delete_handler(filename)   -> 文件删除
-
-# url_for() 的 endpoint 参数格式为 "file.函数名"
-# 使用 url_for("file.index")、url_for("file.upload") 等
+# /file/                    -> index()              -> 文件列表
+# /file/upload              -> upload()             -> 上传处理
+# /file/download/<filename> -> download(filename)   -> 下载
+# /file/delete/<filename>   -> delete(filename)     -> 删除
 
 
 @file_bp.route("/", methods=["GET"])
 def index():
-    """文件模块首页路由
-
-    显示文件列表和管理界面。
-    """
+    """文件模块首页：列出上传目录里的文件。"""
     return index_page()
 
 
 @file_bp.route("/upload", methods=["POST"])
 def upload():
-    """文件上传路由
-
-    处理用户上传的文件，保存到服务器并返回结果。
-    """
+    """处理上传：逐个保存，最后只发一条汇总消息。"""
     return upload_handler()
 
 
 @file_bp.route("/download/<filename>", methods=["GET"])
 def download(filename: str):
-    """文件下载路由
-
-    根据文件名提供文件下载服务。
-    支持中文文件名等特殊字符。
-    """
+    """按文件名下载；中文与特殊字符由 Werkzeug 自动解码。"""
     return download_handler(filename)
 
 
 @file_bp.route("/delete/<filename>", methods=["POST"])
 def delete(filename: str):
-    """文件删除路由
-
-    删除指定的文件，需要 POST 请求确认。
-    """
+    """删除指定文件。用 POST 是为了避免误触或爬虫误删。"""
     return delete_handler(filename)
