@@ -43,6 +43,7 @@ class SaveResult:
     success: bool
     filename: str
     error: Optional[str] = None
+    renamed: bool = False
 
 
 @dataclass
@@ -67,13 +68,39 @@ class DeleteResult:
 # ==============================================================================
 
 
+def _available_name(filename: str, limit: int = 99) -> str:
+    """返回上传目录中可用的文件名：同名时追加 (1)、(2) …。
+
+    Args:
+        filename: 已通过合法性校验的文件名。
+        limit: 同名副本的尝试上限，避免病态情况下无限循环。
+
+    Returns:
+        str: 可用的文件名（原名或带序号的新名）。
+
+    Raises:
+        ValueError: 名字非法，或同名副本数量已达上限。
+    """
+    resolve_upload_path(filename)  # 先校验原名，非法就直接抛
+    if not is_file_exists(filename):
+        return filename
+
+    stem, ext = os.path.splitext(filename)
+    for index in range(1, limit + 1):
+        candidate = f"{stem}({index}){ext}"
+        if not is_file_exists(candidate):
+            return candidate
+
+    raise ValueError(f"同名文件过多（超过 {limit} 个），请先清理后再上传。")
+
+
 def save_file(file: FileStorage) -> SaveResult:
     """保存上传的文件到上传目录。
 
     执行以下检查：
     1. 检查文件名是否有效（非空且非 None）
     2. 检查文件名安全性（防止路径遍历攻击）
-    3. 检查文件是否已存在（避免覆盖）
+    3. 同名文件不覆盖，自动追加 (1)、(2) 序号
     4. 保存文件并处理可能的异常
 
     Args:
@@ -93,26 +120,23 @@ def save_file(file: FileStorage) -> SaveResult:
             success=False, error="文件名无效。", filename=filename or ""
         )
 
-    # 校验文件名并解析出上传目录内的绝对路径，防止路径遍历攻击
+    # 同名不报错：追加 (1)、(2) 后缀，返回实际落盘的名字
     try:
-        target_path = resolve_upload_path(filename)
+        final_name = _available_name(filename)
+        target_path = resolve_upload_path(final_name)
     except ValueError as e:
         return SaveResult(success=False, error=str(e), filename=filename)
-
-    # 检查上传目录中是否已存在同名文件
-    if is_file_exists(filename):
-        return SaveResult(
-            success=False,
-            error="文件已存在。",
-            filename=filename,
-        )
 
     # 尝试保存文件
     try:
         file.save(
             target_path
         )  # save(destination): 将上传的文件保存到指定路径
-        return SaveResult(success=True, filename=filename)
+        return SaveResult(
+            success=True,
+            filename=final_name,
+            renamed=final_name != filename,
+        )
     except Exception as e:
         return SaveResult(
             success=False,

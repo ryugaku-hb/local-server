@@ -99,8 +99,9 @@ def upload_handler() -> BaseResponse:
     # 初始化结果计数
     # 分类收集结果，循环里不再逐条 flash（否则上传 10 个文件会弹 11 条消息）
     succeeded: list[str] = []
-    duplicated: list[str] = []
+    failed: list[str] = []
     rejected: list[str] = []
+    renamed: list[str] = []
 
     # 处理每个文件
     for file in files:
@@ -108,15 +109,17 @@ def upload_handler() -> BaseResponse:
             result = save_file(file)
 
             if not result.success:
-                # 保存失败，通常是同名文件已存在
-                duplicated.append(result.filename)
+                # 保存失败，通常是文件名非法或磁盘问题
+                failed.append(result.filename)
             else:
                 succeeded.append(result.filename)
+                if result.renamed:
+                    renamed.append(f"{file.filename} → {result.filename}")
         else:
             rejected.append(file.filename or "unknown")
 
     # 只发一条汇总消息
-    message, category = _summarize_upload(succeeded, duplicated, rejected)
+    message, category = _summarize_upload(succeeded, failed, rejected, renamed)
     flash(message=message, category=category)
 
     return redirect(url_for("file.index"))
@@ -139,41 +142,48 @@ def _join_names(names: list[str], limit: int = 3) -> str:
 
 
 def _summarize_upload(
-    succeeded: list[str], duplicated: list[str], rejected: list[str]
+    succeeded: list[str],
+    failed: list[str],
+    rejected: list[str],
+    renamed: list[str],
 ) -> tuple[str, str]:
     """把上传结果汇总成一条 flash 文案。
 
     Args:
-        succeeded (list[str]): 上传成功的文件名。
-        duplicated (list[str]): 因同名而失败的文件名。
-        rejected (list[str]): 因扩展名不在白名单而失败的文件名。
+        succeeded: 上传成功的文件名（已含改名前后的最终名字）。
+        failed: 保存失败的文件名（名字非法、磁盘错误等）。
+        rejected: 因扩展名不在白名单而拒绝的文件名。
+        renamed: 因同名而自动改名的记录，形如 "a.txt → a(1).txt"。
 
     Returns:
         tuple[str, str]: (提示文案, flash 类别)
     """
-    total = len(succeeded) + len(duplicated) + len(rejected)
-    failed = len(duplicated) + len(rejected)
+    total = len(succeeded) + len(failed) + len(rejected)
+    problems = len(failed) + len(rejected)
 
     if total == 0:
         return "⚠️ 未收到任何文件。", "warning"
 
-    if failed == 0:
-        return f"✅ {len(succeeded)} 个文件上传成功：{_join_names(succeeded)}", "success"
+    # 改名不是失败，但要让用户知道落盘的名字变了
+    rename_note = f"（{len(renamed)} 个同名文件已自动改名）" if renamed else ""
 
-    # 失败原因拼成一段括号说明，避免拆成多条消息
+    if problems == 0:
+        return (
+            f"✅ {len(succeeded)} 个文件上传成功：{_join_names(succeeded)}{rename_note}",
+            "success",
+        )
+
     reasons = []
-    if duplicated:
-        reasons.append(f"已存在：{_join_names(duplicated)}")
+    if failed:
+        reasons.append(f"保存失败：{_join_names(failed)}")
     if rejected:
         reasons.append(f"类型不允许：{_join_names(rejected)}")
     detail = "；".join(reasons)
 
     if not succeeded:
-        return f"❌ {failed} 个文件上传失败（{detail}）", "danger"
+        return f"❌ {problems} 个文件上传失败（{detail}）", "danger"
 
     return (
-        f"⚠️ {len(succeeded)} 个成功，{failed} 个失败（{detail}）",
+        f"⚠️ {len(succeeded)} 个成功，{problems} 个失败（{detail}）{rename_note}",
         "warning",
     )
-
-

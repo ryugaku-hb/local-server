@@ -64,7 +64,7 @@ def resolve_upload_path(filename: str) -> str:
 
     Examples:
         >>> resolve_upload_path("report.pdf")  # doctest: +SKIP
-        '/path/to/cache/file/uploads/report.pdf'
+        '/path/to/data/uploads/report.pdf'
     """
     if not filename or filename.strip() == "":
         raise ValueError("文件名无效。")
@@ -176,10 +176,13 @@ def get_files() -> list[str]:
     Note:
         此函数不递归扫描子目录，只处理上传目录的直接内容。
     """
-    # 获取目录内容并过滤隐藏文件
-    files = [f for f in os.listdir(Config.UPLOAD_FOLDER) if not f.startswith(".")]
-    # expression for item in iterable if condition: 生成一个新列表，包含满足条件的元素
-    # os.listdir(path) 返回指定目录中的所有文件和子目录列表
-    # 列表推导式用于过滤掉以点开头的隐藏文件
+    # 过滤隐藏文件与子目录：目录不该出现在下载列表里，
+    # 否则点进去会 404，体积列也会显示成目录占用的字节数
+    upload_root = Config.UPLOAD_FOLDER
+    files = [
+        f
+        for f in os.listdir(upload_root)
+        if not f.startswith(".") and os.path.isfile(os.path.join(upload_root, f))
+    ]
 
     return files
