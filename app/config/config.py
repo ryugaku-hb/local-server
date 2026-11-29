@@ -7,7 +7,7 @@ from typing import Set
 
 from .defaults import (
     ALLOWED_EXTENSIONS,
-    BBS_DATA_FILE,
+    BBS_DB_FILE,
     DEBUG,
     HOST,
     LOG_FILE,
@@ -34,7 +34,7 @@ class Config:
     - DEBUG: 调试模式标志
     - ALLOWED_EXTENSIONS: 允许的文件扩展名集合
     - UPLOAD_FOLDER: 文件上传目录路径
-    - BBS_DATA_FILE: BBS 数据文件路径
+    - BBS_DB_FILE: BBS 帖子数据库路径
     - LOG_FILE: 日志文件路径
     """
 
@@ -45,7 +45,7 @@ class Config:
     DEBUG: bool = DEBUG
     ALLOWED_EXTENSIONS: Set[str] = ALLOWED_EXTENSIONS
     UPLOAD_FOLDER: str = UPLOAD_FOLDER
-    BBS_DATA_FILE: str = BBS_DATA_FILE
+    BBS_DB_FILE: str = BBS_DB_FILE
     LOG_FILE: str = LOG_FILE
 
     @classmethod
@@ -88,7 +88,7 @@ class Config:
 
         # 确保 BBS 数据目录存在
         bbs_dir: str = os.path.dirname(
-            cls.BBS_DATA_FILE
+            cls.BBS_DB_FILE
         )  # os.path.dirname(path) 返回指定路径的目录部分
         if bbs_dir:
             os.makedirs(bbs_dir, exist_ok=True)

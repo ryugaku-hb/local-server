@@ -50,9 +50,9 @@ ALLOWED_EXTENSIONS: Set[str] = {
 # 日志单独放 logs/，它是可再生的；uploads 与 bbs 才是不可再生的用户数据。
 UPLOAD_FOLDER: str = os.getenv("UPLOAD_FOLDER", str(BASE_DIR / "data" / "uploads"))
 
-# BBS 数据文件路径
-# 存储 BBS 帖子数据的 JSON 文件路径
-BBS_DATA_FILE: str = os.getenv("BBS_DATA_FILE", str(BASE_DIR / "data" / "bbs" / "posts.json"))
+# BBS 数据库路径
+# 帖子存 SQLite 单文件；同目录若存在 posts.json，启动时会自动导入并改名留档
+BBS_DB_FILE: str = os.getenv("BBS_DB_FILE", str(BASE_DIR / "data" / "bbs" / "posts.db"))
 
 # 日志文件路径
 # 便于事后排查上传失败、数据损坏等事件；单文件 1 MB，保留 3 份历史

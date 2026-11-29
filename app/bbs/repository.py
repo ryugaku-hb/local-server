@@ -1,125 +1,181 @@
-"""BBS 持久化层：负责 posts.json 的读写、并发保护与损坏兜底。
+"""BBS 持久化层：SQLite 版。
 
-这一层不感知 HTTP，也不做业务判断（长度、默认作者等），只回答
-「文件里现在有哪些帖子」和「把这份列表写回去」。
+相比原来的「整个 posts.json 读进内存再整体写回」，这里用 SQLite 解决三件事：
+- 发帖/删帖是单行事务，不再重写整个文件；
+- 列表借助 LIMIT/OFFSET 分页，帖子多了也不用全量加载；
+- 并发写由数据库串行化，不需要应用层再拿一把锁。
 
-设计要点：
-- 路径由调用方显式传入，不再直接读全局 Config，便于测试替换；
-- 写入先写临时文件再 os.replace，进程被中断也不会留下半截 JSON；
-- 读盘遇到损坏先备份再重置为空，避免下一次写入把还能手工修复的数据覆盖掉。
+旧数据兼容：若同目录下存在 posts.json 且库里还没有帖子，启动时自动导入，
+导入完成后把原文件改名为 posts.json.migrated-<时间戳>（保留，不删除）。
 """
 
 import json
 import logging
 import os
-import shutil
-import threading
+import sqlite3
 from datetime import datetime
+from pathlib import Path
 from typing import List
 
 from .models import Post
 
 logger = logging.getLogger(__name__)
 
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS posts (
+    id         TEXT PRIMARY KEY,
+    title      TEXT NOT NULL,
+    content    TEXT NOT NULL,
+    ip         TEXT NOT NULL,
+    author     TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_posts_created ON posts (created_at DESC);
+"""
+
+INSERT_SQL = (
+    "INSERT OR IGNORE INTO posts (id, title, content, ip, author, created_at) "
+    "VALUES (?, ?, ?, ?, ?, ?)"
+)
+
 
 class PostRepository:
-    """帖子的 JSON 仓库。
+    """帖子的 SQLite 仓库。
 
-    单实例在多线程下安全：读与写都在同一把锁里完成。
+    每个操作使用一条短连接：本地单用户场景下开销可以忽略，
+    也避免了「全局连接被多线程共用」这类问题。
     """
 
-    def __init__(self, filepath: str):
-        """打开（或初始化）指定路径的帖子数据。
+    def __init__(self, db_path: str):
+        """打开（或初始化）指定路径的数据库，并尝试导入旧 JSON。
 
         Args:
-            filepath: posts.json 的路径。
+            db_path: posts.db 的路径。旧 JSON 会被推导为同目录的 posts.json。
         """
-        self._filepath = filepath
-        self._posts: List[Post] = []
-        self._lock = threading.Lock()
+        self._db_path = db_path
+        self._legacy_json = str(Path(db_path).with_suffix(".json"))
 
         self._ensure_directory()
-        self._load()
+        self._init_schema()
+        self._import_legacy_json_if_needed()
 
-    # --- 读盘与写盘 ---------------------------------------------------------
+    # --- 基础设施 -----------------------------------------------------------
+
+    def _connect(self) -> sqlite3.Connection:
+        """建一条连接并开启 WAL（读不阻塞写）。"""
+        conn = sqlite3.connect(self._db_path, timeout=5.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        return conn
 
     def _ensure_directory(self) -> None:
-        """确保数据文件所在目录存在。"""
+        """确保数据库所在目录存在。"""
         try:
-            os.makedirs(os.path.dirname(self._filepath) or ".", exist_ok=True)
+            os.makedirs(os.path.dirname(self._db_path) or ".", exist_ok=True)
         except Exception as e:
             raise RuntimeError(f"无法创建数据目录：{e}")
 
-    def _load(self) -> None:
-        """从 JSON 加载帖子，必要时做损坏备份与旧数据补 ID。"""
-        legacy_without_id = False
-
-        if os.path.exists(self._filepath):
-            try:
-                with open(self._filepath, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-
-                self._posts = [Post.from_dict(d) for d in data]
-                # 旧版数据没有 id 字段，标记出来待会儿补发并回写
-                legacy_without_id = any(
-                    isinstance(d, dict) and not d.get("id") for d in data
-                )
-            except (json.JSONDecodeError, KeyError, TypeError) as e:
-                backup_path = self._backup_corrupt_file()
-                logger.warning(
-                    "帖子数据文件损坏，已备份到 %s 并重置为空列表。错误：%s",
-                    backup_path,
-                    e,
-                )
-                self._posts = []
-            except Exception as e:
-                raise RuntimeError(f"加载帖子数据失败：{e}")
-
-        if legacy_without_id:
-            # 必须立即落盘，否则每次重启都会重新生成一批新 ID
-            logger.info("检测到旧版帖子数据缺少 ID，正在补发并回写。")
-            self._write()
-
-    def _backup_corrupt_file(self) -> str:
-        """把损坏的数据文件复制成带时间戳的副本，返回副本路径。"""
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        backup_path = f"{self._filepath}.corrupt-{stamp}"
-        shutil.copy2(self._filepath, backup_path)
-        return backup_path
-
-    def _write(self) -> None:
-        """把当前列表写回 JSON。
-
-        先写 <path>.tmp 再 os.replace：即使进程在写入中途被杀掉，
-        原文件也仍是上一次的完整内容，不会变成半截 JSON。
-        """
-        tmp_path = f"{self._filepath}.tmp"
+    def _init_schema(self) -> None:
+        """建表建索引，幂等。"""
         try:
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(
-                    [post.to_dict() for post in self._posts],
-                    f,
-                    ensure_ascii=False,
-                    indent=2,
+            with self._connect() as conn:
+                conn.executescript(SCHEMA)
+        except sqlite3.Error as e:
+            raise RuntimeError(f"初始化帖子数据库失败：{e}")
+
+    # --- 旧数据迁移 ---------------------------------------------------------
+
+    def _import_legacy_json_if_needed(self) -> None:
+        """把同目录的 posts.json 导入数据库，成功后改名留档。"""
+        legacy = Path(self._legacy_json)
+        if not legacy.exists() or self.count_posts() > 0:
+            return
+
+        try:
+            rows = json.loads(legacy.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning("旧帖数据无法解析，跳过导入：%s", e)
+            return
+
+        posts = []
+        for row in rows:
+            try:
+                posts.append(Post.from_dict(row))
+            except (KeyError, TypeError) as e:
+                logger.warning("跳过一条字段不全的旧帖：%s", e)
+
+        if not posts:
+            return
+
+        try:
+            with self._connect() as conn:
+                conn.executemany(
+                    INSERT_SQL,
+                    [
+                        (p.id, p.title, p.content, p.ip, p.author, p.timestamp)
+                        for p in posts
+                    ],
                 )
-            os.replace(tmp_path, self._filepath)
-        except Exception as e:
-            if os.path.exists(tmp_path):
-                os.remove(tmp_path)
-            raise RuntimeError(f"保存帖子数据失败：{e}")
+        except sqlite3.Error as e:
+            raise RuntimeError(f"导入旧帖失败：{e}")
+
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        legacy.rename(legacy.with_name(f"{legacy.name}.migrated-{stamp}"))
+        logger.info(
+            "已把 %d 条旧帖从 %s 导入 %s", len(posts), legacy, self._db_path
+        )
 
     # --- 对外操作 -----------------------------------------------------------
 
+    def list_posts(self, limit: int | None = None, offset: int = 0) -> List[Post]:
+        """按时间倒序返回帖子，可限制条数与偏移。"""
+        sql = "SELECT * FROM posts ORDER BY created_at DESC, rowid DESC"
+        params: tuple = ()
+        if limit is not None:
+            sql += " LIMIT ? OFFSET ?"
+            params = (limit, offset)
+
+        with self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+
+        return [
+            Post(
+                title=r["title"],
+                content=r["content"],
+                ip=r["ip"],
+                author=r["author"],
+                timestamp=r["created_at"],
+                post_id=r["id"],
+            )
+            for r in rows
+        ]
+
     def get_all_posts(self) -> List[Post]:
-        """返回全部帖子，最新的在前。"""
-        with self._lock:
-            return self._posts[::-1]
+        """返回全部帖子（兼容旧接口，列表页走 list_posts 分页）。"""
+        return self.list_posts()
+
+    def count_posts(self) -> int:
+        """帖子总数，用于分页计算。"""
+        with self._connect() as conn:
+            return int(conn.execute("SELECT COUNT(*) FROM posts").fetchone()[0])
 
     def add_post(self, post: Post) -> Post:
-        """把已构造好的帖子追加到列表并落盘。"""
-        with self._lock:
-            self._posts.append(post)
-            self._write()
+        """插入一条帖子（单行事务）。"""
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    INSERT_SQL,
+                    (
+                        post.id,
+                        post.title,
+                        post.content,
+                        post.ip,
+                        post.author,
+                        post.timestamp,
+                    ),
+                )
+        except sqlite3.Error as e:
+            raise RuntimeError(f"保存帖子失败：{e}")
         return post
 
     def delete_post(self, post_id: str) -> None:
@@ -131,11 +187,12 @@ class PostRepository:
         Raises:
             ValueError: 找不到对应 ID 的帖子。
         """
-        with self._lock:
-            for index, post in enumerate(self._posts):
-                if post.id == post_id:
-                    self._posts.pop(index)
-                    self._write()
-                    return
+        try:
+            with self._connect() as conn:
+                cursor = conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+                deleted = cursor.rowcount
+        except sqlite3.Error as e:
+            raise RuntimeError(f"删除帖子失败：{e}")
 
-        raise ValueError("帖子不存在或已被删除")
+        if not deleted:
+            raise ValueError("帖子不存在或已被删除")

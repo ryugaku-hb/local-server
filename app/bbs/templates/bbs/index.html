@@ -24,6 +24,25 @@ BBS 首页
 {# 帖子列表 #}
 <div id="post-list-container">{% include "bbs/_post_list.html" %}</div>
 
+{# 分页：每页条数由 handlers.PAGE_SIZE 决定，页码与总数来自 index_page #}
+{% if pages > 1 %}
+<nav class="mt-4" aria-label="帖子分页">
+    <ul class="pagination justify-content-center align-items-center">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('bbs.index', page=page - 1) }}">上一页</a>
+        </li>
+        <li class="page-item disabled">
+            <span class="page-link">第 {{ page }} / {{ pages }} 页 · 共 {{ total }} 条</span>
+        </li>
+        <li class="page-item {% if page >= pages %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('bbs.index', page=page + 1) }}">下一页</a>
+        </li>
+    </ul>
+</nav>
+{% elif total %}
+<p class="text-center text-secondary mt-4">共 {{ total }} 条</p>
+{% endif %}
+
 {% endblock content %}
 
 {% block extra_js %}

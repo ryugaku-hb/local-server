@@ -10,6 +10,7 @@ BBS 处理函数：把 HTTP 输入交给业务层与持久化层
 """
 
 import logging
+import math
 from typing import Union
 
 from flask import current_app, flash, redirect, render_template, request, url_for
@@ -20,6 +21,9 @@ from .service import create_post, validate_post_input
 
 logger = logging.getLogger(__name__)
 
+# 每页帖子数：卡片式布局下 10 条一页在手机上也不会太长
+PAGE_SIZE = 10
+
 
 def _get_post_repo() -> PostRepository:
     """从应用扩展中取出帖子仓库（由 create_app 统一构造）。
@@ -28,6 +32,15 @@ def _get_post_repo() -> PostRepository:
     调试模式下主/子进程各持一份内存副本，会互相覆盖写入。
     """
     return current_app.extensions["post_repo"]
+
+
+def _current_page(pages: int) -> int:
+    """从 ?page= 取页码并夹在 1..pages 之间，非法输入一律回第一页。"""
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        return 1
+    return min(max(page, 1), pages)
 
 
 def index_page() -> str:
@@ -43,12 +56,20 @@ def index_page() -> str:
         TemplateNotFound: 如果模板文件不存在
     """
     try:
-        posts = _get_post_repo().get_all_posts()
-        return render_template("bbs/index.html", posts=posts)
+        repo = _get_post_repo()
+        total = repo.count_posts()
+        pages = max(1, math.ceil(total / PAGE_SIZE))
+        page = _current_page(pages)
+        posts = repo.list_posts(limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
+        return render_template(
+            "bbs/index.html", posts=posts, page=page, pages=pages, total=total
+        )
     except Exception as e:
         # 处理可能的数据库 / 文件读取错误
         flash(f"加载帖子失败：{str(e)}", "danger")
-        return render_template("bbs/index.html", posts=[])
+        return render_template(
+            "bbs/index.html", posts=[], page=1, pages=1, total=0
+        )
 
 
 def new_post_handler() -> Union[str, BaseResponse]:
@@ -91,7 +112,7 @@ def new_post_handler() -> Union[str, BaseResponse]:
 
         if is_ajax:
             # AJAX 请求：返回部分 HTML 用于动态更新
-            posts = repo.get_all_posts()
+            posts = repo.list_posts(limit=PAGE_SIZE)
             html = render_template("bbs/_post_list.html", posts=posts)
             return html
         else:
