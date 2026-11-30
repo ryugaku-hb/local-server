@@ -1528,6 +1528,11 @@ button.preview-nav svg {
   right: 0.75rem;
 }
 
+/* 这两个按钮靠 translateY(-50%) 居中；按下时保留位移，只做轻微缩放 */
+.preview-stage button.preview-nav:not(:disabled):active {
+  transform: translateY(-50%) scale(0.94);
+}
+
 .preview-foot {
   display: flex;
   align-items: center;
