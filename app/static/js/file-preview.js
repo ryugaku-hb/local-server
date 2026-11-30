@@ -21,6 +21,8 @@
   const newTabLink = document.getElementById("preview-newtab");
 
   const KIND_LABELS = { image: "图片", video: "视频", pdf: "PDF" };
+  // 高宽比超过这个值的图片按「长图」处理：铺满可读宽度并允许纵向滚动
+  const LONG_IMAGE_RATIO = 1.8;
   let items = [];
   let index = 0;
   let touchStart = null;
@@ -43,6 +45,8 @@
 
   function cleanup() {
     clearTimeout(revealTimer);
+    media.classList.remove("is-long-image");
+    media.scrollTop = 0;
     media.querySelectorAll("video").forEach((video) => {
       video.pause();
       video.removeAttribute("src");
@@ -83,15 +87,31 @@
     spinner.className = "preview-spinner";
     spinner.setAttribute("aria-hidden", "true");
     media.replaceChildren(spinner);
+    media.classList.remove("is-long-image");
+    media.scrollTop = 0;
 
     if (item.previewKind === "image") {
       const image = new Image();
       image.className = "preview-media-el";
       image.alt = item.previewName || "";
-      image.onload = () => finishLoading(image, spinner);
-      image.onerror = () => showError("图片加载失败。", item);
-      image.src = item.previewUrl;
+      image.onload = () => {
+        // 切到下一张后旧图可能才加载完，别把长图样式误加到新图上
+        if (!image.isConnected) return;
+        if (image.naturalHeight > image.naturalWidth * LONG_IMAGE_RATIO) {
+          media.classList.add("is-long-image");
+          if (hint) {
+            hint.textContent = items.length > 1
+              ? "长图可上下滚动 · ← → 切换 · Esc 关闭"
+              : "长图可上下滚动 · Esc 关闭";
+          }
+        }
+        finishLoading(image, spinner);
+      };
+      image.onerror = () => {
+        if (image.isConnected) showError("图片加载失败。", item);
+      };
       media.append(image);
+      image.src = item.previewUrl;
       revealLater(image, spinner, 6000);
       return;
     }
