@@ -216,6 +216,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   margin-top: 0.28rem;
+  padding-inline: 0.12rem;
   color: #9aa1ad;
 }
 
