@@ -390,3 +390,14 @@ def test_upload_preserves_filter_after_native_submit(client, app):
 
     assert response.status_code == 302
     assert response.headers["Location"] == "/file/?q=kept&type=doc"
+
+
+def test_file_search_toolbar_groups_filters_and_uses_icon_actions(client):
+    """筛选栏的 C 版结构：类型/排序共用分组，筛选和清除用带标签的图标。"""
+    html = client.get("/file/?type=doc").get_data(as_text=True)
+
+    assert 'class="file-filter-group"' in html
+    assert 'aria-label="文件类型"' in html
+    assert 'aria-label="排序方式"' in html
+    assert 'aria-label="筛选"' in html
+    assert 'aria-label="清除筛选"' in html

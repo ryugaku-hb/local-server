@@ -105,33 +105,42 @@
     {% if listing.total or listing.query or listing.file_type != 'all' or listing.sort != 'newest' %}
     <form class="file-search" method="get" action="{{ url_for('file.index') }}" role="search">
         <div class="file-search-keyword">
-            <label class="visually-hidden" for="file-search-q">搜索文件名</label>
             <input id="file-search-q" type="search" name="q" value="{{ listing.query }}"
-                placeholder="搜索文件名…" autocomplete="off">
+                placeholder="搜索文件名…" autocomplete="off" aria-label="搜索文件名">
         </div>
-        <label class="visually-hidden" for="file-search-type">文件类型</label>
-        <select id="file-search-type" name="type" class="file-search-select">
-            <option value="all"{% if listing.file_type == 'all' %} selected{% endif %}>全部类型</option>
-            <option value="image"{% if listing.file_type == 'image' %} selected{% endif %}>图片</option>
-            <option value="video"{% if listing.file_type == 'video' %} selected{% endif %}>视频</option>
-            <option value="doc"{% if listing.file_type == 'doc' %} selected{% endif %}>文档</option>
-            <option value="sheet"{% if listing.file_type == 'sheet' %} selected{% endif %}>表格</option>
-            <option value="slides"{% if listing.file_type == 'slides' %} selected{% endif %}>演示</option>
-            <option value="archive"{% if listing.file_type == 'archive' %} selected{% endif %}>压缩包</option>
-            <option value="code"{% if listing.file_type == 'code' %} selected{% endif %}>代码</option>
-            <option value="other"{% if listing.file_type == 'other' %} selected{% endif %}>其他</option>
-        </select>
-        <label class="visually-hidden" for="file-search-sort">排序</label>
-        <select id="file-search-sort" name="sort" class="file-search-select">
-            <option value="newest"{% if listing.sort == 'newest' %} selected{% endif %}>最新上传</option>
-            <option value="oldest"{% if listing.sort == 'oldest' %} selected{% endif %}>最早上传</option>
-            <option value="name"{% if listing.sort == 'name' %} selected{% endif %}>文件名</option>
-            <option value="size_desc"{% if listing.sort == 'size_desc' %} selected{% endif %}>从大到小</option>
-            <option value="size_asc"{% if listing.sort == 'size_asc' %} selected{% endif %}>从小到大</option>
-        </select>
-        <button type="submit" class="compact file-search-submit">筛选</button>
+        <div class="file-filter-group">
+            <select id="file-search-type" name="type" class="file-search-select" aria-label="文件类型">
+                <option value="all"{% if listing.file_type == 'all' %} selected{% endif %}>全部类型</option>
+                <option value="image"{% if listing.file_type == 'image' %} selected{% endif %}>图片</option>
+                <option value="video"{% if listing.file_type == 'video' %} selected{% endif %}>视频</option>
+                <option value="doc"{% if listing.file_type == 'doc' %} selected{% endif %}>文档</option>
+                <option value="sheet"{% if listing.file_type == 'sheet' %} selected{% endif %}>表格</option>
+                <option value="slides"{% if listing.file_type == 'slides' %} selected{% endif %}>演示</option>
+                <option value="archive"{% if listing.file_type == 'archive' %} selected{% endif %}>压缩包</option>
+                <option value="code"{% if listing.file_type == 'code' %} selected{% endif %}>代码</option>
+                <option value="other"{% if listing.file_type == 'other' %} selected{% endif %}>其他</option>
+            </select>
+            <select id="file-search-sort" name="sort" class="file-search-select" aria-label="排序方式">
+                <option value="newest"{% if listing.sort == 'newest' %} selected{% endif %}>最新上传</option>
+                <option value="oldest"{% if listing.sort == 'oldest' %} selected{% endif %}>最早上传</option>
+                <option value="name"{% if listing.sort == 'name' %} selected{% endif %}>文件名</option>
+                <option value="size_desc"{% if listing.sort == 'size_desc' %} selected{% endif %}>从大到小</option>
+                <option value="size_asc"{% if listing.sort == 'size_asc' %} selected{% endif %}>从小到大</option>
+            </select>
+        </div>
+        <button type="submit" class="compact file-search-submit" aria-label="筛选" title="筛选">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 5h15l-5.8 6.8v5.1l-3.4 1.8v-6.9z" />
+            </svg>
+        </button>
         {% if listing.query or listing.file_type != 'all' or listing.sort != 'newest' %}
-        <a class="file-search-clear" href="{{ url_for('file.index') }}">清除</a>
+        <a class="file-search-clear" href="{{ url_for('file.index') }}" aria-label="清除筛选" title="清除筛选">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+        </a>
         {% endif %}
     </form>
     {% endif %}

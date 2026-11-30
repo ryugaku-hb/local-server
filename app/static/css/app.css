@@ -831,16 +831,16 @@ button.selected-remove:focus {
 
 /* ---------- 搜索与批量操作 ---------- */
 
+/* 筛选栏：搜索独立成胶囊，类型与排序合并成一组，动作用图标，控制行宽 */
 .file-search {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 0.55rem;
   margin: 0.95rem 0 0.8rem;
 }
 
 .file-search-keyword {
-  flex: 1 1 13rem;
   min-width: 0;
   margin: 0;
 }
@@ -848,35 +848,83 @@ button.selected-remove:focus {
 .file-search-keyword input[type="search"] {
   height: 2.4rem;
   margin: 0;
-  font-size: 0.86rem;
+  border: 1px solid #e2e5ed;
+  border-radius: 999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+  font-size: 0.84rem;
 }
 
 .file-search-select {
   width: auto;
-  min-width: 7rem;
-  height: 2.4rem;
+  min-width: 6.4rem;
+  height: 2rem;
   margin: 0;
-  padding-block: 0.3rem;
-  padding-inline: 0.7rem 1.8rem;
-  font-size: 0.82rem;
+  padding-block: 0;
+  padding-inline: 0.62rem 1.5rem;
+  font-size: 0.8rem;
+}
+
+/* 类型和排序共用一条外框，只在中间加分隔线；圆角交给外层裁切 */
+.file-filter-group {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 2.4rem;
+  padding: 0.18rem;
+  overflow: hidden;
+  background: #f7f8fb;
+  border: 1px solid #e9ebf2;
+  border-radius: 999px !important;
+}
+
+.file-filter-group .file-search-select {
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.file-filter-group .file-search-select + .file-search-select {
+  border-left: 1px solid #e2e5ed;
+  border-radius: 0;
 }
 
 .file-search-submit {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
   height: 2.4rem;
-  padding-inline: 0.95rem;
-  white-space: nowrap;
+  padding: 0;
+  border-radius: 999px !important;
+  box-shadow: none;
+}
+
+.file-search-submit svg {
+  width: 17px;
+  height: 17px;
 }
 
 .file-search-clear {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
   color: var(--app-muted);
-  font-size: 0.82rem;
+  font-size: 0;
   text-decoration: none;
-  white-space: nowrap;
+}
+
+.file-search-clear svg {
+  width: 15px;
+  height: 15px;
 }
 
 .file-search-clear:hover {
   color: var(--pico-primary);
-  text-decoration: underline;
+  background-color: #f0f1f7;
+  text-decoration: none;
 }
 
 .file-batch-form {
@@ -1108,17 +1156,33 @@ button.compact.delete-icon {
     width: 2.2rem;
   }
 
+  /* 手机端：搜索占一行，类型/排序、筛选、清除换到第二行 */
   .file-search {
-    gap: 0.45rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .file-search-keyword {
-    flex-basis: 100%;
+    flex: 1 1 100%;
   }
 
-  .file-search-select {
-    flex: 1 1 6.5rem;
+  .file-filter-group {
+    flex: 1 1 auto;
     min-width: 0;
+  }
+
+  .file-filter-group .file-search-select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .file-search-submit {
+    flex: 0 0 2.4rem;
+  }
+
+  .file-search-clear {
+    flex: 0 0 2rem;
   }
 
   .file-batch-bar {
