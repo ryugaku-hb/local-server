@@ -215,9 +215,13 @@
 .post-content-icon {
   display: inline-flex;
   flex: 0 0 auto;
-  margin-top: 0.28rem;
-  padding-inline: 0.12rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.17rem;
+  padding: 0.12rem;
   color: #9aa1ad;
+  background-color: #f4f6fa;
+  border-radius: 0.4rem;
 }
 
 .post-content-wrap {
