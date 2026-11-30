@@ -1,8 +1,8 @@
 /**
- * 文件预览：点列表里的缩略图，用原生 dialog 全屏查看图片 / 视频 / PDF。
+ * 文件预览：点列表里的文件图标，用原生 dialog 全屏查看图片 / 视频 / PDF。
  *
  * 列表刷新（上传、删除）后不需要重新绑定：每次打开都从 #file-area 重新收集
- * 可预览的行，因此局部替换后的新缩略图也能直接用。
+ * 可预览的行，因此局部替换后的新图标按钮也能直接用。
  */
 (() => {
   const dialog = document.getElementById("file-preview");
@@ -27,7 +27,7 @@
   let revealTimer = 0;
 
   const thumbs = () =>
-    Array.from(document.querySelectorAll("#file-area .file-thumb"));
+    Array.from(document.querySelectorAll("#file-area .file-preview-trigger"));
 
   function show(start, nodes) {
     items = nodes.map((node) => ({ ...node.dataset }));
@@ -169,7 +169,7 @@
   }
 
   document.addEventListener("click", (event) => {
-    const thumb = event.target.closest(".file-thumb");
+    const thumb = event.target.closest(".file-preview-trigger");
     if (!thumb) return;
 
     const nodes = thumbs();

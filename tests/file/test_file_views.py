@@ -226,22 +226,23 @@ def test_preview_missing_file_returns_404(client):
 
 
 def test_file_list_marks_previewable_rows(client, app):
-    """图片显示真实缩略图，文本仍用类型图标；两者都保留下载链接。"""
+    """可预览文件把原图标做成按钮，文本仍是普通图标；两者都保留下载链接。"""
     upload_root = Path(app.config["UPLOAD_FOLDER"])
     (upload_root / "photo.png").write_bytes(b"fake-png")
     (upload_root / "note.txt").write_text("x", encoding="utf-8")
 
     html = client.get("/file/").get_data(as_text=True)
 
-    assert 'class="file-thumb file-thumb--image"' in html
+    assert 'class="file-preview-trigger"' in html
     assert 'data-preview-name="photo.png"' in html
+    assert 'aria-label="预览 photo.png"' in html
     assert 'data-preview-kind="image"' in html
     assert 'data-preview-name="note.txt"' not in html
     assert '/file/download/photo.png' in html
 
 
 def test_file_page_includes_preview_dialog(client):
-    """整页要带上 dialog 外壳与交互脚本，否则缩略图点开没有东西可显示。"""
+    """整页要带上 dialog 外壳与交互脚本，否则图标按钮点开没有东西可显示。"""
     html = client.get("/file/").get_data(as_text=True)
 
     assert 'id="file-preview"' in html
