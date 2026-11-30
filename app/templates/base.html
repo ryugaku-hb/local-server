@@ -60,8 +60,42 @@
             </svg>
             <span>局域网访问</span>
             <code class="lan-bar-url">{{ lan_url }}</code>
+            <button type="button" class="lan-bar-qr" id="lan-qr-open" aria-haspopup="dialog"
+                aria-controls="lan-qr-dialog" aria-label="显示局域网二维码">
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none"
+                    stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+                    <rect x="2" y="2" width="4.6" height="4.6" rx="0.6" />
+                    <rect x="9.4" y="2" width="4.6" height="4.6" rx="0.6" />
+                    <rect x="2" y="9.4" width="4.6" height="4.6" rx="0.6" />
+                    <path d="M9.4 9.4h2.2v2.2h2.4v2.4" />
+                </svg>
+                <span>二维码</span>
+            </button>
         </div>
     </div>
+
+    {# 局域网二维码：只在可局域网访问时出现，扫码用手机打开同一地址 #}
+    <dialog class="lan-qr-dialog" id="lan-qr-dialog" aria-labelledby="lan-qr-title">
+        <div class="lan-qr-card">
+            <header class="lan-qr-head">
+                <div>
+                    <p class="lan-qr-eyebrow">局域网访问</p>
+                    <h2 class="lan-qr-title" id="lan-qr-title">扫码在手机上打开</h2>
+                </div>
+                <button type="button" class="lan-qr-close" id="lan-qr-close" aria-label="关闭二维码">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"
+                        stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                        <path d="m7 7 10 10M17 7 7 17" />
+                    </svg>
+                </button>
+            </header>
+            <div class="lan-qr-code">
+                <img src="{{ url_for('qr.lan_svg') }}" alt="局域网访问地址二维码" width="220" height="220" />
+            </div>
+            <code class="lan-qr-url">{{ lan_url }}</code>
+            <p class="lan-qr-note">手机和这台电脑连同一个 Wi‑Fi，用相机扫码即可。</p>
+        </div>
+    </dialog>
     {% endif %}
 
     <main class="page container">
@@ -73,6 +107,8 @@
     <script src="{{ url_for('static', filename='js/scroll-memory.js') }}"></script>
     {# 公共 flash 脚本：自动消失与关闭按钮，不依赖任何 UI 框架 #}
     <script src="{{ url_for('static', filename='js/flash-messages.js') }}"></script>
+    {# 局域网二维码浮层：有对话框时才接管，其它页面直接跳过 #}
+    <script src="{{ url_for('static', filename='js/lan-qr.js') }}"></script>
 
     {% block extra_js %}
     {% endblock extra_js %}

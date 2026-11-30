@@ -64,6 +64,7 @@ local-server/
 │   │
 │   ├── utils.py                    # 公共小工具（容量格式化等）
 │   ├── lan.py                      # 局域网地址识别（顶栏访问地址提示用）
+│   ├── qr.py                       # 局域网地址二维码（/qr/lan.svg，本地生成）
 │   ├── static/                     # 公共静态资源，base.html 统一引入
 │   │   ├── vendor/pico.min.css     # Pico.css（v2.1.1，MIT，本地副本）
 │   │   ├── css/                    # app.css（主题与组件）、flash-messages.css、motion.css（动效）
@@ -94,12 +95,13 @@ Pico 是「语义化」框架：写 `<h1>`、`<form>`、`<table>`、`<button>` �
 - `app/static/css/motion.css`：入场、局部替换、按钮反馈等纯 CSS 动效
 - `app/static/css/flash-messages.css`：右下角浮层提示的外观与进度条
 - `app/static/js/flash-messages.js`：浮层提示的服务端消息接管、自动消失与关闭
-- `app/static/js/upload-form.js`：上传框的拖放、多选清单、逐个移除与超限预检
+- `app/static/js/upload-form.js`：上传框的拖放、粘贴截图、多选清单、逐个移除与超限预检
 - `app/static/js/panel-toggle.js`：上传卡与发帖卡的收起/展开，状态记在 sessionStorage
 - `app/static/js/file-list.js`：删除文件的局部刷新（失败回退整页）
 - `app/static/js/file-name-scroll.js`：桌面长文件名悬停横向滚动（手机端折行）
 - `app/static/js/scroll-memory.js`：文件 / 留言板来回切换时记住滚动位置
 - `app/static/js/file-preview.js`：图片、视频、PDF 的全屏预览浮层（左右切换、键盘、手机滑动）
+- `app/static/js/lan-qr.js`：地址条二维码按钮与原生 `dialog` 浮层的打开/关闭
 - `app/bbs/static/css/styles.css`：留言板的写帖区、帖子列表（含标题与元信息图标）、分页与正文折叠
 - `app/bbs/static/js/post_form.js`：发帖的局部提交、校验提示、长文折叠与署名记忆
 
@@ -153,6 +155,14 @@ data/
 
 同名不会覆盖，也不会报错：第一个叫 `报告.pdf`，第二个落盘为 `报告(1).pdf`，第三个 `报告(2).pdf`，提示里会说「N 个同名文件已自动改名」。最多保留 100 份（原名 + `(1)`…`(99)`），再传同名会提示先清理。
 
+### 桌面端粘贴截图
+
+在电脑上截完图，不用先存文件：光标不在输入框里时直接 `Ctrl / ⌘ + V`，剪贴板里的图片会加进上传清单，并自动展开上传卡。文件名按粘贴时间生成，如 `截图-20261130-153012.png`；一次粘贴多张会依次加 `-1`、`-2`。
+
+- 只接收 `PNG / JPG / GIF`；WebP 等其它格式会提示「另存为 PNG / JPG 后再粘贴」
+- 上传中或正在输入框、留言板正文里粘贴时不会抢粘贴，避免打断正常输入
+- 粘贴只是把文件放进待上传清单，仍要点「上传」才会落盘
+
 ### 图片、视频与 PDF 预览
 
 文件列表里能预览的类型仍显示原来的文件类型图标，图标右下角有一个小眼睛角标；点图标打开全屏浮层，支持左右切换（循环）、`←` / `→` 键、`Esc` 关闭，手机上图片可以左右滑动；顶部的「下载」入口仍然保留。
@@ -173,6 +183,8 @@ python3 run.py
 ```
 
 放开监听后，页面顶栏下方会多出一条「局域网访问 `http://<本机IP>:<端口>`」，手机或其它电脑照着输入即可；仍监听 `127.0.0.1` 时这条不显示（局域网本来就连不上）。
+
+地址右边有一个二维码按钮：点开就是当前局域网地址的二维码，手机连同一个 Wi‑Fi，用相机扫一下就能打开，不用手输 IP。二维码由服务端用 `qrcode` 本地生成（`/qr/lan.svg`），不依赖任何外网服务；只监听本机时该路由直接 404。
 
 `Config.validate()` 会拒绝「调试模式 + 对外监听」这个组合：如果 `FLASK_DEBUG=true` 且 `FLASK_HOST` 不是 `127.0.0.1` / `localhost`，启动会直接报错退出。原因是 Werkzeug 的调试器能查看源码和调用栈，暴露到局域网等于把服务器交出去。
 
@@ -197,7 +209,7 @@ python -m pytest -k bbs    # 只跑帖子相关的用例
 
 `tests/` 下的用例通过 `conftest.py` 的夹具把上传目录、帖子数据与日志文件指向临时目录，不会碰到 `data/` 里的真实数据，可以随时重复运行。
 
-`requirements.txt` 是**全量锁定**：除 Flask、Werkzeug 两个直接依赖，也把 Jinja2、MarkupSafe、itsdangerous、click、blinker 的版本一起钉住，换机器不会因为解析出别的版本而出现「我这儿能跑」。升级依赖后请同步回填这几个版本号。
+`requirements.txt` 是**全量锁定**：除 Flask、Werkzeug、qrcode 三个直接依赖，也把 Jinja2、MarkupSafe、itsdangerous、click、blinker 的版本一起钉住，换机器不会因为解析出别的版本而出现「我这儿能跑」。升级依赖后请同步回填这几个版本号。
 
 推送 `dev` / `main` 或开 PR 时，`.github/workflows/ci.yml` 会自动跑 `ruff check` 和 `pytest`——本地忘了跑也能被兜住。
 

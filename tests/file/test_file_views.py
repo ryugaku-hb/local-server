@@ -247,3 +247,11 @@ def test_file_page_includes_preview_dialog(client):
 
     assert 'id="file-preview"' in html
     assert "js/file-preview.js" in html
+
+
+def test_upload_panel_mentions_paste_screenshot(client):
+    """上传框要提示桌面端可以粘贴截图，且交互脚本已加载。"""
+    html = client.get("/file/").get_data(as_text=True)
+
+    assert "直接粘贴截图" in html
+    assert "js/upload-form.js" in html

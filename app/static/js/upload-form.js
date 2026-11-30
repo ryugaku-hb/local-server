@@ -138,6 +138,94 @@
     submit.disabled = picked.length === 0 || over;
   }
 
+  /** 是否正在输入框里粘贴：这里不要抢剪贴板内容 */
+  function isEditableTarget(target) {
+    if (!target || !target.closest) return false;
+    if (target.isContentEditable) return true;
+    return !!target.closest('input, textarea, select, [contenteditable="true"]');
+  }
+
+  /** 给剪贴板图片起一个能认出来的名字：截图-20261130-153012.png */
+  function screenshotStamp() {
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, "0");
+    return [
+      now.getFullYear(),
+      pad(now.getMonth() + 1),
+      pad(now.getDate()),
+    ].join("") + "-" + [pad(now.getHours()), pad(now.getMinutes()), pad(now.getSeconds())].join("");
+  }
+
+  /** 剪贴板里能直接上传的图片：只接 PNG / JPEG / GIF，其它格式提示另存 */
+  function clipboardImages(event) {
+    const data = event.clipboardData;
+    if (!data) return { files: [], rejected: 0 };
+
+    const mimeToExt = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif" };
+    const blobs = [];
+    let rejected = 0;
+
+    for (const item of Array.from(data.items || [])) {
+      if (item.kind !== "file" || typeof item.type !== "string" || !item.type.startsWith("image/")) continue;
+      const blob = item.getAsFile();
+      if (!blob) continue;
+      if (mimeToExt[item.type]) blobs.push(blob);
+      else rejected += 1;
+    }
+
+    // 某些浏览器只给 files、不给 items；截图通常仍是 image/*
+    if (blobs.length === 0 && rejected === 0 && data.files) {
+      for (const file of Array.from(data.files)) {
+        if (!file.type.startsWith("image/")) continue;
+        if (mimeToExt[file.type]) blobs.push(file);
+        else rejected += 1;
+      }
+    }
+
+    if (blobs.length === 0) return { files: [], rejected };
+
+    const stamp = screenshotStamp();
+    const files = blobs.map((blob, index) => {
+      const ext = mimeToExt[blob.type];
+      const suffix = blobs.length > 1 ? `-${index + 1}` : "";
+      const name = `截图-${stamp}${suffix}.${ext}`;
+      return new File([blob], name, { type: blob.type, lastModified: Date.now() + index });
+    });
+    return { files, rejected };
+  }
+
+  document.addEventListener("paste", (event) => {
+    if (isEditableTarget(event.target)) return;
+    if (submit.classList.contains("is-busy")) return;
+
+    const { files, rejected } = clipboardImages(event);
+    if (files.length === 0 && rejected === 0) return;
+
+    // 有图片就接管这次粘贴，避免页面里再冒出无关文本
+    event.preventDefault();
+    if (window.openPanel) window.openPanel("upload");
+
+    if (rejected > 0) {
+      warn.hidden = false;
+      warn.textContent = `剪贴板里的 ${rejected} 张图片格式不支持，请另存为 PNG / JPG 后再粘贴。`;
+    } else if (files.length > 0) {
+      showRejected([]);
+    }
+
+    if (files.length === 0) return;
+
+    const before = picked.length;
+    addFiles(files);
+    const added = picked.length - before;
+    if (added === 0) return;
+
+    syncInput();
+    render(before);
+    if (window.showToast) {
+      window.showToast("info", `已加入 ${added} 张截图，点「上传」保存`);
+    }
+  });
+
   input.addEventListener("change", () => {
     const before = picked.length;
     showRejected(addFiles(input.files));

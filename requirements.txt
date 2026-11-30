@@ -5,6 +5,7 @@
 # --- 直接依赖 ---
 Flask==3.1.2
 Werkzeug==3.1.4
+qrcode==8.2
 
 # --- 传递依赖（Flask / Werkzeug 拉下来的，锁住以免版本漂移）---
 Jinja2==3.1.6

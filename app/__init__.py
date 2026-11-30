@@ -23,6 +23,7 @@ from .bbs.repository import PostRepository
 from .config import Config
 from .file import file_bp
 from .lan import lan_base_url
+from .qr import qr_bp
 from .utils import human_size
 
 logger = logging.getLogger(__name__)
@@ -100,6 +101,7 @@ def create_app(config: type[Config]) -> Flask:
     # 注册功能模块的蓝图
     app.register_blueprint(file_bp)  # 文件上传/下载模块
     app.register_blueprint(bbs_bp)  # BBS 公告板模块
+    app.register_blueprint(qr_bp)  # 局域网地址二维码
 
     @app.context_processor
     def inject_lan_url() -> dict[str, str | None]:
