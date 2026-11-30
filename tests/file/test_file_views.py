@@ -185,3 +185,64 @@ def test_upload_without_files_returns_json_error_for_fetch(client):
 
     assert response.status_code == 400
     assert "没有收到文件" in response.get_json()["error"]
+
+
+def test_preview_serves_image_inline_with_nosniff(client, app):
+    """图片预览走内联响应，不让浏览器把它当下载，也不让它猜别的类型执行。"""
+    (Path(app.config["UPLOAD_FOLDER"]) / "photo.jpg").write_bytes(b"fake-jpeg")
+
+    response = client.get("/file/view/photo.jpg")
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/jpeg"
+    assert response.headers["Content-Disposition"].startswith("inline")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_preview_supports_pdf_and_video_range(client, app):
+    """PDF 用 application/pdf；视频支持 Range，进度条才能拖动。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "doc.pdf").write_bytes(b"%PDF-1.4")
+    (upload_root / "clip.mp4").write_bytes(b"0123456789")
+
+    pdf = client.get("/file/view/doc.pdf")
+    assert pdf.status_code == 200
+    assert pdf.mimetype == "application/pdf"
+
+    video = client.get("/file/view/clip.mp4", headers={"Range": "bytes=2-5"})
+    assert video.status_code == 206
+    assert video.data == b"2345"
+
+
+def test_preview_rejects_unsupported_type(client, app):
+    """白名单外的类型不内联渲染，返回 415，避免把任意内容塞进页面。"""
+    (Path(app.config["UPLOAD_FOLDER"]) / "note.txt").write_text("x", encoding="utf-8")
+
+    assert client.get("/file/view/note.txt").status_code == 415
+
+
+def test_preview_missing_file_returns_404(client):
+    assert client.get("/file/view/nope.jpg").status_code == 404
+
+
+def test_file_list_marks_previewable_rows(client, app):
+    """图片显示真实缩略图，文本仍用类型图标；两者都保留下载链接。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "photo.png").write_bytes(b"fake-png")
+    (upload_root / "note.txt").write_text("x", encoding="utf-8")
+
+    html = client.get("/file/").get_data(as_text=True)
+
+    assert 'class="file-thumb file-thumb--image"' in html
+    assert 'data-preview-name="photo.png"' in html
+    assert 'data-preview-kind="image"' in html
+    assert 'data-preview-name="note.txt"' not in html
+    assert '/file/download/photo.png' in html
+
+
+def test_file_page_includes_preview_dialog(client):
+    """整页要带上 dialog 外壳与交互脚本，否则缩略图点开没有东西可显示。"""
+    html = client.get("/file/").get_data(as_text=True)
+
+    assert 'id="file-preview"' in html
+    assert "js/file-preview.js" in html

@@ -17,12 +17,12 @@ import shutil
 from dataclasses import dataclass
 from typing import Optional
 
-from flask import Response, abort, send_from_directory
+from flask import Response, abort, send_file, send_from_directory
 from werkzeug.datastructures import FileStorage
 
 from app.config import Config
 
-from .utils import resolve_upload_path
+from .utils import preview_mimetype, preview_kind, resolve_upload_path
 
 # ==============================================================================
 # 数据类定义
@@ -202,6 +202,47 @@ def download_file(filename: str) -> Response:
     return send_from_directory(os.path.abspath(Config.UPLOAD_FOLDER), filename)
     # send_from_directory(directory, filename): 从指定目录发送文件
     # os.path.abspath(path): 获取指定路径的绝对路径
+
+
+def preview_file(filename: str) -> Response:
+    """在浏览器内联打开可预览的文件，而不是下载。
+
+    只允许图片、PDF 与 mp4/mov：这些格式交给浏览器自带查看器渲染，
+    不会执行文件里的脚本。其它类型一律 415，避免把任意内容塞进页面。
+
+    Args:
+        filename: 上传目录内的文件名。
+
+    Returns:
+        Response: 内联响应；视频支持 Range，可拖动进度条。
+
+    Raises:
+        HTTPException: 文件不存在返回 404，类型不支持返回 415，名字非法返回 400。
+    """
+    try:
+        file_path = resolve_upload_path(filename)
+    except ValueError as e:
+        abort(400, description=str(e))
+
+    if not os.path.exists(file_path):
+        abort(404, description=f"File {filename} Not Found.")
+
+    mimetype = preview_mimetype(filename)
+    kind = preview_kind(filename)
+    if not mimetype or not kind:
+        abort(415, description="该文件类型不支持在线预览，请下载后查看。")
+
+    response = send_file(
+        file_path,
+        mimetype=mimetype,
+        as_attachment=False,
+        download_name=filename,
+        conditional=True,
+    )
+    # 扩展名与真实内容不一致时，也别让浏览器猜成 HTML 执行
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, max-age=300"
+    return response
 
 
 def delete_file(filename: str) -> DeleteResult:

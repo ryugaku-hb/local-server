@@ -41,6 +41,36 @@ def allowed_file(filename: str) -> bool:
     return extension in Config.ALLOWED_EXTENSIONS
 
 
+# 可在页面内直接预览的扩展名 → (预览类型, MIME)
+# 只列浏览器能安全内联渲染的格式：SVG/HTML 这类可执行脚本的内容不放进来。
+PREVIEW_TYPES: dict[str, tuple[str, str]] = {
+    "png": ("image", "image/png"),
+    "jpg": ("image", "image/jpeg"),
+    "jpeg": ("image", "image/jpeg"),
+    "gif": ("image", "image/gif"),
+    "pdf": ("pdf", "application/pdf"),
+    "mp4": ("video", "video/mp4"),
+    "mov": ("video", "video/quicktime"),
+}
+
+
+def _extension(filename: str) -> str:
+    """取小写扩展名；没有扩展名时返回空串。"""
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+
+def preview_kind(filename: str) -> str | None:
+    """返回可预览类型（image / video / pdf）；不支持预览时返回 None。"""
+    info = PREVIEW_TYPES.get(_extension(filename))
+    return info[0] if info else None
+
+
+def preview_mimetype(filename: str) -> str | None:
+    """返回预览响应用的 MIME；不支持预览时返回 None。"""
+    info = PREVIEW_TYPES.get(_extension(filename))
+    return info[1] if info else None
+
+
 def resolve_upload_path(filename: str) -> str:
     """校验文件名并返回上传目录内的绝对路径。
 

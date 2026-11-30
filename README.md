@@ -1,6 +1,6 @@
 # local-server
 
-简单的本地服务器：文件上传/下载/删除 + 简易 BBS。
+简单的本地服务器：文件上传/下载/删除/预览 + 简易 BBS。
 
 默认只监听 `127.0.0.1`，仅本机可访问；需要局域网共享时再显式放开（见 [运行配置](#运行配置)）。
 
@@ -38,9 +38,9 @@ local-server/
 │   │
 │   ├── file/                       # 文件模块
 │   │   ├── __init__.py             # 定义 file blueprint
-│   │   ├── views.py                # 蓝图定义 + 视图（列表/上传/下载/删除）
+│   │   ├── views.py                # 蓝图定义 + 视图（列表/上传/下载/删除/预览）
 │   │   ├── handlers.py             # 列表页面组装、上传编排与结果汇总
-│   │   ├── file_operations.py      # 文件保存/下载/删除的实际操作
+│   │   ├── file_operations.py      # 文件保存/下载/删除/预览的实际操作
 │   │   ├── utils.py                # 文件名校验、路径解析、大小格式化等
 │   │   └── templates/file/         # 文件模块独立模板
 │   │
@@ -68,7 +68,8 @@ local-server/
 │   │   ├── vendor/pico.min.css     # Pico.css（v2.1.1，MIT，本地副本）
 │   │   ├── css/                    # app.css（主题与组件）、flash-messages.css、motion.css（动效）
 │   │   └── js/                     # flash（提示）、upload-form（上传）、panel-toggle（面板开合）、
-│   │                               # file-list（局部刷新）、file-name-scroll（长名滚动）、scroll-memory（记滚动位）
+│   │                               # file-list（局部刷新）、file-name-scroll（长名滚动）、scroll-memory（记滚动位）、
+│   │                               # file-preview（图片/视频/PDF 全屏预览）
 │   └── templates/                  # 公共模板（base.html、error.html、flash 消息片段）
 │
 ├── data/                   # 运行时数据（已 ignore，不进版本库；备份只需拷它）
@@ -98,6 +99,7 @@ Pico 是「语义化」框架：写 `<h1>`、`<form>`、`<table>`、`<button>` �
 - `app/static/js/file-list.js`：删除文件的局部刷新（失败回退整页）
 - `app/static/js/file-name-scroll.js`：桌面长文件名悬停横向滚动（手机端折行）
 - `app/static/js/scroll-memory.js`：文件 / 留言板来回切换时记住滚动位置
+- `app/static/js/file-preview.js`：图片、视频、PDF 的全屏预览浮层（左右切换、键盘、手机滑动）
 - `app/bbs/static/css/styles.css`：留言板的写帖区、帖子列表（含标题与元信息图标）、分页与正文折叠
 - `app/bbs/static/js/post_form.js`：发帖的局部提交、校验提示、长文折叠与署名记忆
 
@@ -151,6 +153,15 @@ data/
 
 同名不会覆盖，也不会报错：第一个叫 `报告.pdf`，第二个落盘为 `报告(1).pdf`，第三个 `报告(2).pdf`，提示里会说「N 个同名文件已自动改名」。最多保留 100 份（原名 + `(1)`…`(99)`），再传同名会提示先清理。
 
+### 图片、视频与 PDF 预览
+
+文件列表里能预览的类型会显示缩略图或类型瓦片：图片直接出缩略图，PDF / 视频显示带角标的图标。点一下打开全屏浮层，支持左右切换（循环）、`←` / `→` 键、`Esc` 关闭，手机上图片可以左右滑动；顶部的「下载」入口仍然保留。
+
+- 预览白名单：`png / jpg / jpeg / gif`、`pdf`、`mp4 / mov`
+- 其它类型（含 `txt`、`zip`、`svg`、`html`）不走预览，`/file/view/<文件名>` 会返回 415，避免把脚本或任意文本当网页执行
+- 视频用 Range 响应，能拖进度条；`mov` 在部分 Chromium 浏览器里可能因编码不支持而放不了，浮层会提示改用下载
+- PDF 用浏览器自带的查看器内嵌显示；如果浏览器不支持内嵌（常见于手机），点浮层右上角「新窗口」用系统查看器打开
+
 ### 局域网共享
 
 默认只监听本机。要让同一 WiFi 下的手机或其它电脑访问，启动前设置：
@@ -171,6 +182,7 @@ python3 run.py
 
 - **路径校验**：所有涉及上传目录的路径拼接都走 `app/file/utils.py` 的 `resolve_upload_path()`。它先拒绝空名、绝对路径和含 `..` / `/` / `\` 的名字，再对拼接结果做一次目录归属校验，确认没有跳出上传目录。新增文件操作时请复用这个函数，不要自己拼路径。
 - **上传白名单**：`ALLOWED_EXTENSIONS` 只允许常见文档、图片、视频、压缩包等扩展名，改这里就能扩大或收紧范围。
+- **预览白名单**：`PREVIEW_TYPES` 只放行图片、PDF 与 MP4/MOV，内联响应带 `X-Content-Type-Options: nosniff`；SVG、HTML、文本一律不内联，防止上传内容被当成页面脚本执行。
 - **无鉴权**：见上一节的说明。如需多人共用，至少应在前面挂一层反向代理做 Basic Auth。
 
 ## 开发与测试

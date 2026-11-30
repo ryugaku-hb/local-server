@@ -775,18 +775,20 @@ button.compact.delete-icon {
 
   .file-cell {
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr);
+    /* 首列要和缩略图一样宽（手机上是 2.75rem），否则图片会压到文件名上 */
+    grid-template-columns: 2.75rem minmax(0, 1fr);
     grid-template-areas:
-      "icon name"
-      "icon size";
+      "thumb name"
+      "thumb size";
     align-items: center;
     column-gap: 0.55rem;
     row-gap: 0.15rem;
   }
 
-  .file-cell .file-icon {
+  .file-cell .file-icon,
+  .file-cell .file-thumb {
     align-self: center;
-    grid-area: icon;
+    grid-area: thumb;
   }
 
   .file-cell .file-name {
@@ -982,4 +984,477 @@ button.danger-ghost:focus {
   justify-content: center;
   gap: 0.75rem;
   margin-top: 1.75rem;
+}
+
+/* ---------- 文件预览 ---------- */
+
+/* 首列缩略图：图片显示真实画面，视频/PDF 保留类型图标并加角标。
+   用 button 承载，键盘也能打开；尺寸对齐手指点击目标。 */
+button.file-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #f6f7fa;
+  border: 1px solid var(--app-line);
+  border-radius: 0.6rem;
+  box-shadow: none;
+  cursor: zoom-in;
+}
+
+button.file-thumb:hover {
+  border-color: #c7cbe0;
+  background-color: #fff;
+}
+
+.file-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.28s ease;
+}
+
+button.file-thumb:hover img {
+  transform: scale(1.06);
+}
+
+.file-thumb .file-icon {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.file-thumb .file-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.file-thumb-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.file-thumb--video .file-thumb-badge {
+  width: 1rem;
+  height: 1rem;
+  color: #fff;
+  background-color: rgba(15, 23, 42, 0.78);
+  border-radius: 999px;
+}
+
+.file-thumb--video .file-thumb-badge svg {
+  width: 8px;
+  height: 8px;
+}
+
+.file-thumb--pdf .file-thumb-badge {
+  padding: 0.06rem 0.18rem;
+  color: #fff;
+  background-color: #b42318;
+  border-radius: 0.22rem;
+  font-size: 0.44rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+/* 预览浮层：原生 dialog 提供模态、Esc 与焦点回收，只负责外观 */
+dialog.preview-dialog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(94vw, 1100px);
+  min-width: 0;
+  max-width: none;
+  height: min(88vh, 900px);
+  min-height: 0;
+  max-height: 92vh;
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  animation: none;
+}
+
+/* 关闭状态必须让位给 Pico 的 display:none，否则空浮层会一直盖在页面上 */
+dialog.preview-dialog:not([open]) {
+  display: none;
+}
+
+.preview-dialog::backdrop {
+  /* 不用 backdrop-filter：部分 Chromium 版本会把模糊层误盖到 dialog 内容上 */
+  background-color: rgba(8, 12, 28, 0.78);
+}
+
+.preview-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #fff;
+  border-radius: 1.1rem;
+  box-shadow: 0 30px 90px rgba(3, 7, 18, 0.45);
+  animation: preview-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.preview-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.8rem 1rem;
+  background-color: #fff;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.preview-heading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.preview-kind {
+  flex: 0 0 auto;
+  padding: 0.16rem 0.45rem;
+  color: #4f46e5;
+  background-color: #eef0ff;
+  border-radius: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.preview-kind[data-kind="video"] {
+  color: #0f766e;
+  background-color: #e7f7f4;
+}
+
+.preview-kind[data-kind="pdf"] {
+  color: #b42318;
+  background-color: #fdeceb;
+}
+
+.preview-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #1d2433;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-tools {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.preview-tool {
+  padding: 0.38rem 0.65rem;
+  color: #39415a;
+  background-color: #f3f4f8;
+  border-radius: 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.preview-tool:hover {
+  background-color: #e8eaf2;
+  text-decoration: none;
+}
+
+.preview-tool--primary {
+  color: #fff;
+  background-color: #4f46e5;
+}
+
+.preview-tool--primary:hover {
+  background-color: #4338ca;
+}
+
+button.preview-close {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin: 0;
+  padding: 0;
+  color: #4b5266;
+  background-color: #f3f4f8;
+  border: 0;
+  border-radius: 0.55rem;
+  box-shadow: none;
+}
+
+button.preview-close:hover {
+  color: #1d2433;
+  background-color: #e8eaf2;
+}
+
+button.preview-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.preview-stage {
+  position: relative;
+  display: grid;
+  /* 手机上允许纵向滚动，但把横向手势留给图片左右滑 */
+  touch-action: pan-y;
+  flex: 1 1 auto;
+  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  background-color: #0b1020;
+}
+
+.preview-media {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem 3.6rem;
+  place-items: center;
+  overflow: hidden;
+  background-image: radial-gradient(circle at 50% 40%, #1b2340, #0b1020 65%);
+}
+
+.preview-media-el {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0.4rem;
+  /* 不用透明度过渡：部分浏览器会把它停在中间态，整张图看起来发灰 */
+  opacity: 1;
+}
+
+.preview-media img.preview-media-el {
+  object-fit: contain;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+video.preview-media-el {
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  background-color: #000;
+}
+
+iframe.preview-pdf {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background-color: #fff;
+}
+
+.preview-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-top-color: #fff;
+  border-radius: 999px;
+  animation: preview-spin 0.8s linear infinite;
+  transform: translate(-50%, -50%);
+}
+
+.preview-error {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: center;
+  padding: 2rem;
+  color: #d5d9e8;
+  text-align: center;
+}
+
+.preview-error p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.preview-error a {
+  padding: 0.5rem 0.9rem;
+  color: #fff;
+  background-color: #4f46e5;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+button.preview-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin: 0;
+  padding: 0;
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  box-shadow: none;
+  backdrop-filter: blur(8px);
+  transform: translateY(-50%);
+}
+
+button.preview-nav:hover {
+  background-color: rgba(255, 255, 255, 0.26);
+}
+
+button.preview-nav:disabled {
+  opacity: 0.28;
+}
+
+button.preview-nav[hidden] {
+  display: none;
+}
+
+button.preview-nav svg {
+  width: 18px;
+  height: 18px;
+}
+
+.preview-nav--prev {
+  left: 0.75rem;
+}
+
+.preview-nav--next {
+  right: 0.75rem;
+}
+
+.preview-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 1rem calc(0.55rem + env(safe-area-inset-bottom));
+  color: #9aa3bd;
+  font-size: 0.76rem;
+}
+
+.preview-counter {
+  color: #e6e9f5;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-hint {
+  margin: 0;
+}
+
+@keyframes preview-in {
+  from {
+    transform: scale(0.97);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes preview-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+
+body:has(.preview-dialog[open]) {
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  button.file-thumb {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  dialog.preview-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .preview-shell {
+    width: 100%;
+    border-radius: 0;
+  }
+
+  .preview-head {
+    gap: 0.5rem;
+    padding: 0.7rem 0.8rem;
+  }
+
+  .preview-kind {
+    display: none;
+  }
+
+  .preview-title {
+    font-size: 0.9rem;
+  }
+
+  .preview-tool {
+    padding: 0.38rem 0.5rem;
+    font-size: 0.72rem;
+  }
+
+  .preview-media {
+    padding: 0.5rem;
+  }
+
+  button.preview-nav {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .preview-nav--prev {
+    left: 0.5rem;
+  }
+
+  .preview-nav--next {
+    right: 0.5rem;
+  }
+
+  .preview-hint {
+    display: none;
+  }
+
+  /* PDF 在手机上可能没有内嵌查看器，这句提示要保留 */
+  .preview-hint[data-kind="pdf"] {
+    display: block;
+    font-size: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-shell {
+    animation: none;
+  }
 }

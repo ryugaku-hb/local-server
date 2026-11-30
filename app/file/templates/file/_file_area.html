@@ -114,8 +114,35 @@
             <tr>
                 <td>
                     {# 文件名过长时省略显示，完整名字放在 title 里 #}
+                    {% set kind = preview_kind(filename) %}
                     <span class="file-cell">
+                        {% if kind %}
+                        {# 可预览：首列变成缩略图/类型瓦片，点开全屏查看；下载仍走文件名链接 #}
+                        <button type="button" class="file-thumb file-thumb--{{ kind }}"
+                            data-preview-url="{{ url_for('file.view', filename=filename) }}"
+                            data-preview-kind="{{ kind }}"
+                            data-preview-name="{{ filename }}"
+                            data-download-url="{{ url_for('file.download', filename=filename) }}"
+                            aria-label="预览 {{ filename }}" title="点击预览">
+                            {% if kind == 'image' %}
+                            <img src="{{ url_for('file.view', filename=filename) }}" alt="" loading="lazy"
+                                decoding="async" />
+                            {% else %}
+                            {{ file_icon(filename) }}
+                            <span class="file-thumb-badge" aria-hidden="true">
+                                {% if kind == 'video' %}
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M8.4 6.6a1 1 0 0 1 1.5-.9l8.4 5.4a1 1 0 0 1 0 1.7l-8.4 5.4a1 1 0 0 1-1.5-.9z" />
+                                </svg>
+                                {% else %}
+                                PDF
+                                {% endif %}
+                            </span>
+                            {% endif %}
+                        </button>
+                        {% else %}
                         {{ file_icon(filename) }}
+                        {% endif %}
                         <a href="{{ url_for('file.download', filename=filename) }}" class="file-name"
                             title="{{ filename }}"><span class="file-name-text">{{ filename }}</span></a>
                         {# 手机端隐藏「大小」列后，把大小挪到名字下面 #}

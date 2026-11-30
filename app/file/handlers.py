@@ -15,7 +15,7 @@ from werkzeug.wrappers import Response as BaseResponse
 
 from .file_operations import save_file
 from .utils import (allowed_file, ensure_upload_folder_exists, get_file_size,
-                    get_files)
+                    get_files, preview_kind)
 
 # 局部刷新的约定：脚本带这个请求头，服务端只回文件区片段而不是整页
 FRAGMENT_HEADER = "X-Requested-With"
@@ -41,7 +41,10 @@ def index_page() -> str:
 
     # 渲染模板，传递文件列表和文件大小获取函数
     return render_template(
-        "file/index.html", files=files, get_file_size=get_file_size
+        "file/index.html",
+        files=files,
+        get_file_size=get_file_size,
+        preview_kind=preview_kind,
     )  # render_template(template_name, **context): 渲染指定模板并传递上下文变量
 
 
@@ -52,7 +55,10 @@ def file_list_fragment() -> str:
     """
     ensure_upload_folder_exists()
     return render_template(
-        "file/_file_area.html", files=get_files(), get_file_size=get_file_size
+        "file/_file_area.html",
+        files=get_files(),
+        get_file_size=get_file_size,
+        preview_kind=preview_kind,
     )
 
 

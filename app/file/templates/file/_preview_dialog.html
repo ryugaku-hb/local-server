@@ -1,0 +1,49 @@
+{# 全屏预览浮层：dialog 原生模态，图片 / 视频 / PDF 共用一套外壳。
+   媒体内容由 file-preview.js 按行内 data 属性动态创建，模板里只留空容器。 #}
+<dialog class="preview-dialog" id="file-preview" aria-labelledby="preview-title">
+    <div class="preview-shell">
+        <header class="preview-head">
+            <div class="preview-heading">
+                <span class="preview-kind" id="preview-kind" data-kind="">预览</span>
+                <h2 class="preview-title" id="preview-title"></h2>
+            </div>
+            <div class="preview-tools">
+                <a class="preview-tool" id="preview-newtab" href="#" target="_blank" rel="noopener">新窗口</a>
+                <a class="preview-tool preview-tool--primary" id="preview-download" href="#">下载</a>
+                <button type="button" class="preview-close" id="preview-close" aria-label="关闭预览">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round">
+                        <path d="m7 7 10 10M17 7 7 17" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <div class="preview-stage" id="preview-stage">
+            <button type="button" class="preview-nav preview-nav--prev" id="preview-prev"
+                aria-label="上一个文件">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />
+                </svg>
+            </button>
+
+            <div class="preview-media" id="preview-media">
+                <div class="preview-spinner" aria-hidden="true"></div>
+            </div>
+
+            <button type="button" class="preview-nav preview-nav--next" id="preview-next"
+                aria-label="下一个文件">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />
+                </svg>
+            </button>
+
+            <footer class="preview-foot">
+                <span class="preview-counter" id="preview-counter"></span>
+                <span class="preview-hint" id="preview-hint">← → 切换 · Esc 关闭</span>
+            </footer>
+        </div>
+    </div>
+</dialog>

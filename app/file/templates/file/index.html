@@ -17,9 +17,13 @@
 
 {% include "file/_file_list.html" %}
 
+{% include "file/_preview_dialog.html" %}
+
 {% endblock content %}
 
 {% block extra_js %}
+{# 预览：图片 / 视频 / PDF 全屏查看，左右切换 #}
+<script src="{{ url_for('static', filename='js/file-preview.js') }}"></script>
 {# 上传面板：默认收起，点标题栏展开 #}
 <script src="{{ url_for('static', filename='js/panel-toggle.js') }}"></script>
 {# 上传框交互：拖放、批量选择、逐个移除、超限预检 #}

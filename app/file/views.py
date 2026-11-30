@@ -15,7 +15,7 @@ Blueprint 定义与视图同处一文件，前缀和模板目录一眼可见：
 
 from flask import Blueprint, flash, jsonify, redirect, request, url_for
 
-from .file_operations import delete_file, download_file
+from .file_operations import delete_file, download_file, preview_file
 from .handlers import FRAGMENT_HEADER, file_list_fragment, index_page, upload_handler
 
 file_bp = Blueprint(
@@ -43,6 +43,12 @@ def index():
 def upload():
     """处理上传：逐个保存，最后只发一条汇总消息。"""
     return upload_handler()
+
+
+@file_bp.route("/view/<filename>", methods=["GET"])
+def view(filename: str):
+    """在页面内直接预览图片、PDF 或视频；不支持的类型返回 415。"""
+    return preview_file(filename)
 
 
 @file_bp.route("/download/<filename>", methods=["GET"])
