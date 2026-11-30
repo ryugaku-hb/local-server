@@ -317,6 +317,7 @@
     }
     fresh.classList.add("anim-swap");
     current.replaceWith(fresh);
+    document.dispatchEvent(new CustomEvent("file-area:updated"));
   }
 
   /** 失败时原地提示：保留已选清单，用户可以直接重试 */

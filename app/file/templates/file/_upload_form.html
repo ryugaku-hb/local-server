@@ -16,6 +16,8 @@
             <form method="post" action="{{ url_for('file.upload') }}" enctype="multipart/form-data" class="upload-form"
                 id="upload-form" data-max-bytes="{{ max_upload_bytes or '' }}"
                 data-allowed="{{ allowed_extensions | join(',') }}">
+                {# 上传完成后回到当前筛选页，而不是跳回未筛选的第一页 #}
+                <input type="hidden" name="next" value="{{ next_url }}">
 
                 {# 原生 file 控件做视觉隐藏：点击 label、键盘 Tab、拖放都仍由它承载 #}
                 <div class="dropzone" id="dropzone">

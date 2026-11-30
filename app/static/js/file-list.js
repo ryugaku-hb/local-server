@@ -6,7 +6,32 @@
 (() => {
   const STATUS_HIDE_DELAY = 3000; // ms，成功提示自动消失的时间
 
+  document.addEventListener("change", function (event) {
+    const target = event.target;
+    if (target.id === "file-select-all") {
+      document.querySelectorAll(".file-select").forEach(function (box) {
+        box.checked = target.checked;
+      });
+      syncBatchSelection();
+      return;
+    }
+    if (target.classList.contains("file-select")) syncBatchSelection();
+  });
+
+  document.addEventListener("file-area:updated", syncBatchSelection);
+
   document.addEventListener("submit", function (event) {
+    const batchForm = event.target.closest(".file-batch-form");
+    if (batchForm && window.fetch) {
+      // 用户在确认框里点了取消
+      if (event.defaultPrevented) return;
+      // 「打包下载」用 formmethod=get，交给浏览器直接下载，不要转成批量删除
+      if (event.submitter && event.submitter.dataset.batchAction === "download") return;
+      event.preventDefault();
+      batchDeleteByFetch(batchForm);
+      return;
+    }
+
     const form = event.target.closest(".file-delete-form");
     if (!form || !window.fetch) return;
     // 用户在 confirm 里点了取消
@@ -15,6 +40,70 @@
     event.preventDefault();
     deleteByFetch(form);
   });
+
+  /**
+   * 同步批量操作栏：已选数量、全选框的半选状态、按钮可用性。
+   */
+  function syncBatchSelection() {
+    const boxes = Array.from(document.querySelectorAll(".file-select"));
+    const checked = boxes.filter(function (box) {
+      return box.checked;
+    });
+    const counter = document.getElementById("file-selected-count");
+    const selectAll = document.getElementById("file-select-all");
+
+    if (counter) counter.textContent = "已选 " + checked.length + " 个";
+
+    document.querySelectorAll("[data-batch-action]").forEach(function (button) {
+      button.disabled = checked.length === 0;
+    });
+
+    if (selectAll) {
+      selectAll.disabled = boxes.length === 0;
+      selectAll.checked = boxes.length > 0 && checked.length === boxes.length;
+      selectAll.indeterminate = checked.length > 0 && checked.length < boxes.length;
+    }
+  }
+
+  /**
+   * 批量删除选中的文件，成功只替换文件区。
+   *
+   * @param {HTMLFormElement} form - 批量表单。
+   */
+  function batchDeleteByFetch(form) {
+    const data = new FormData(form);
+    const count = data.getAll("files").length;
+    if (!count) return;
+
+    fetch(form.action, {
+      method: "POST",
+      body: data,
+      headers: { "X-Requested-With": "fetch" },
+      credentials: "same-origin",
+    })
+      .then(async function (response) {
+        const payload = await response.json().catch(function () {
+          return {};
+        });
+        if (!response.ok) {
+          throw new Error(payload.error || payload.message || "批量删除失败（" + response.status + "）");
+        }
+        return payload;
+      })
+      .then(function (payload) {
+        if (payload.files_html) replaceFileArea(payload.files_html);
+        const text = payload.message || "批量删除完成";
+        showStatus(payload.category === "danger" ? "error" : "ok", text);
+        if (window.showToast) window.showToast(payload.category || "success", text);
+      })
+      .catch(function (error) {
+        console.warn(error);
+        const text = error.message || "批量删除失败，请重试";
+        showStatus("error", text);
+        if (window.showToast) window.showToast("danger", text);
+        resyncArea("file-area");
+      });
+  }
 
   /**
    * 提交删除请求，成功只替换文件区。
@@ -27,6 +116,7 @@
 
     fetch(form.action, {
       method: "POST",
+      body: new FormData(form),
       headers: { "X-Requested-With": "fetch" },
       credentials: "same-origin",
     })
@@ -78,6 +168,7 @@
         if (!current || !fresh) throw new Error("找不到文件区");
         fresh.classList.add("anim-swap");
         current.replaceWith(fresh);
+        document.dispatchEvent(new CustomEvent("file-area:updated"));
       })
       .catch(function () {
         window.location.reload();
@@ -108,6 +199,7 @@
     // 新片段淡入并轻微上移，替代「内容瞬间换掉」的突兀感
     fresh.classList.add("anim-swap");
     current.replaceWith(fresh);
+    document.dispatchEvent(new CustomEvent("file-area:updated"));
   }
 
   /**
@@ -135,4 +227,6 @@
       }, STATUS_HIDE_DELAY);
     }
   }
+
+  syncBatchSelection();
 })();

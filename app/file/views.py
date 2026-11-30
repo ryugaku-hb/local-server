@@ -13,10 +13,12 @@ Blueprint 定义与视图同处一文件，前缀和模板目录一眼可见：
 - 模板: 本模块下的 templates/（本模块无静态资源，故不声明 static_folder）
 """
 
-from flask import Blueprint, flash, jsonify, redirect, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, request
 
 from .file_operations import delete_file, download_file, preview_file
-from .handlers import FRAGMENT_HEADER, file_list_fragment, index_page, upload_handler
+from .handlers import (FRAGMENT_HEADER, batch_delete_handler,
+                       batch_download_handler, file_list_fragment, index_page,
+                       listing_args_from_url, safe_return_url, upload_handler)
 
 file_bp = Blueprint(
     "file",
@@ -31,6 +33,8 @@ file_bp = Blueprint(
 # /file/upload              -> upload()             -> 上传处理
 # /file/download/<filename> -> download(filename)   -> 下载
 # /file/delete/<filename>   -> delete(filename)     -> 删除
+# /file/batch/delete        -> batch_delete()       -> 批量删除
+# /file/batch/download      -> batch_download()     -> 打包下载
 
 
 @file_bp.route("/", methods=["GET"])
@@ -66,19 +70,34 @@ def delete(filename: str):
     """删除指定文件，用 POST 避免误触或爬虫误删。
 
     页内局部刷新时只回文件区片段与失败 JSON，前端就地替换、不跳页；
-    普通提交仍走 flash + 重定向。
+    普通提交仍走 flash + 重定向。表单里的 next 让删除后保留搜索/筛选。
     """
     result = delete_file(filename)
     fragment = request.headers.get(FRAGMENT_HEADER) == "fetch"
+    target_url = safe_return_url()
 
     if result.success:
         if fragment:
-            return file_list_fragment()
+            return file_list_fragment(
+                next_url=target_url, **listing_args_from_url(target_url)
+            )
         flash(message=f"文件 {result.filename} 已删除。", category="success")
-        return redirect(url_for("file.index"))
+        return redirect(target_url)
 
     message = f"删除文件 {result.filename} 失败：{result.error}"
     if fragment:
         return jsonify({"error": message}), 409
     flash(message=message, category="danger")
-    return redirect(url_for("file.index"))
+    return redirect(target_url)
+
+
+@file_bp.route("/batch/delete", methods=["POST"])
+def batch_delete():
+    """批量删除选中的文件，支持局部刷新与普通表单提交。"""
+    return batch_delete_handler()
+
+
+@file_bp.route("/batch/download", methods=["GET"])
+def batch_download():
+    """把选中的文件打包成 ZIP 下载。"""
+    return batch_download_handler()

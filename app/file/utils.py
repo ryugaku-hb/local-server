@@ -6,7 +6,10 @@
 所有函数都基于配置的上传目录进行操作。
 """
 
+import math
 import os
+from dataclasses import dataclass
+
 from app.config import Config
 
 
@@ -43,6 +46,60 @@ def allowed_file(filename: str) -> bool:
 
 # 可在页面内直接预览的扩展名 → (预览类型, MIME)
 # 只列浏览器能安全内联渲染的格式：SVG/HTML 这类可执行脚本的内容不放进来。
+# 列表筛选用的粗分类：图标仍按扩展名细分，筛选时按大类收拢
+FILE_TYPE_GROUPS: dict[str, set[str]] = {
+    "image": {"png", "jpg", "jpeg", "gif"},
+    "video": {"mp4", "mov", "avi"},
+    "doc": {"pdf", "doc", "docx", "md", "txt"},
+    "sheet": {"xls", "xlsx"},
+    "slides": {"ppt", "pptx"},
+    "archive": {"zip"},
+    "code": {"py", "json"},
+}
+FILE_TYPE_LABELS: dict[str, str] = {
+    "all": "全部类型",
+    "image": "图片",
+    "video": "视频",
+    "doc": "文档",
+    "sheet": "表格",
+    "slides": "演示",
+    "archive": "压缩包",
+    "code": "代码",
+    "other": "其他",
+}
+FILE_SORT_LABELS: dict[str, str] = {
+    "newest": "最新上传",
+    "oldest": "最早上传",
+    "name": "文件名",
+    "size_desc": "从大到小",
+    "size_asc": "从小到大",
+}
+FILE_PAGE_SIZE = 20
+
+
+@dataclass(frozen=True)
+class FileEntry:
+    """文件列表需要的最小元数据：名字、字节数、修改时间。"""
+
+    name: str
+    size: int
+    mtime_ns: int
+
+
+@dataclass(frozen=True)
+class FileListing:
+    """一次文件列表查询的结果，模板与分页都从这里取。"""
+
+    files: list[str]
+    total: int
+    page: int
+    pages: int
+    query: str
+    file_type: str
+    sort: str
+    per_page: int
+
+
 PREVIEW_TYPES: dict[str, tuple[str, str]] = {
     "png": ("image", "image/png"),
     "jpg": ("image", "image/jpeg"),
@@ -69,6 +126,93 @@ def preview_mimetype(filename: str) -> str | None:
     """返回预览响应用的 MIME；不支持预览时返回 None。"""
     info = PREVIEW_TYPES.get(_extension(filename))
     return info[1] if info else None
+
+
+def file_group(filename: str) -> str:
+    """把扩展名归到筛选大类；未知类型归到 other。"""
+    extension = _extension(filename)
+    for group, extensions in FILE_TYPE_GROUPS.items():
+        if extension in extensions:
+            return group
+    return "other"
+
+
+def _scan_entries() -> list[FileEntry]:
+    """扫描上传目录，返回非隐藏普通文件的元数据。"""
+    upload_root = Config.UPLOAD_FOLDER
+    entries: list[FileEntry] = []
+    for name in os.listdir(upload_root):
+        if name.startswith("."):
+            continue
+        path = os.path.join(upload_root, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            stat = os.stat(path)
+        except OSError:
+            continue
+        entries.append(FileEntry(name=name, size=stat.st_size, mtime_ns=stat.st_mtime_ns))
+    return entries
+
+
+def _sort_entries(entries: list[FileEntry], sort: str) -> list[FileEntry]:
+    """按页面选择的排序方式排序；未知值回退到最新上传。"""
+    if sort == "oldest":
+        return sorted(entries, key=lambda item: (item.mtime_ns, item.name.casefold()))
+    if sort == "name":
+        return sorted(entries, key=lambda item: item.name.casefold())
+    if sort == "size_desc":
+        return sorted(entries, key=lambda item: (-item.size, item.name.casefold()))
+    if sort == "size_asc":
+        return sorted(entries, key=lambda item: (item.size, item.name.casefold()))
+    return sorted(entries, key=lambda item: (-item.mtime_ns, item.name.casefold()))
+
+
+def query_files(
+    query: str = "",
+    file_type: str = "all",
+    sort: str = "newest",
+    page: int = 1,
+    per_page: int = FILE_PAGE_SIZE,
+) -> FileListing:
+    """按关键词、类型、排序与页码查询上传目录，返回当前页结果。
+
+    搜索只匹配文件名，大小写不敏感；类型筛选按 FILE_TYPE_GROUPS 的粗分类。
+    页码越界会自动夹到合法范围，和 BBS 的分页保持一致。
+    """
+    query_text = (query or "").strip()
+    needle = query_text.casefold()
+    normalized_type = file_type if file_type in FILE_TYPE_LABELS else "all"
+    normalized_sort = sort if sort in FILE_SORT_LABELS else "newest"
+    normalized_per_page = max(1, int(per_page))
+
+    entries = _scan_entries()
+    if needle:
+        entries = [entry for entry in entries if needle in entry.name.casefold()]
+    if normalized_type != "all":
+        entries = [entry for entry in entries if file_group(entry.name) == normalized_type]
+
+    entries = _sort_entries(entries, normalized_sort)
+    total = len(entries)
+    pages = max(1, math.ceil(total / normalized_per_page))
+    try:
+        current_page = max(1, int(page))
+    except (TypeError, ValueError):
+        current_page = 1
+    current_page = min(current_page, pages)
+
+    start = (current_page - 1) * normalized_per_page
+    current = entries[start:start + normalized_per_page]
+    return FileListing(
+        files=[entry.name for entry in current],
+        total=total,
+        page=current_page,
+        pages=pages,
+        query=query_text,
+        file_type=normalized_type,
+        sort=normalized_sort,
+        per_page=normalized_per_page,
+    )
 
 
 def resolve_upload_path(filename: str) -> str:
@@ -212,22 +356,5 @@ def get_files() -> list[str]:
     """
     # 过滤隐藏文件与子目录：目录不该出现在下载列表里，
     # 否则点进去会 404，体积列也会显示成目录占用的字节数
-    upload_root = Config.UPLOAD_FOLDER
-
-    entries: list[tuple[int, str]] = []
-    for name in os.listdir(upload_root):
-        if name.startswith("."):
-            continue
-        path = os.path.join(upload_root, name)
-        if not os.path.isfile(path):
-            continue
-        try:
-            # 纳秒精度：同一秒内连传多个文件也能分出先后
-            stamp = os.stat(path).st_mtime_ns
-        except OSError:
-            stamp = 0
-        entries.append((stamp, name))
-
-    # 负数让时间倒序，名字顺手做稳定的同时间兜底
-    entries.sort(key=lambda item: (-item[0], item[1].casefold()))
-    return [name for _, name in entries]
+    entries = _scan_entries()
+    return [entry.name for entry in _sort_entries(entries, "newest")]

@@ -3,6 +3,7 @@
 import io
 import os
 import time
+import zipfile
 from pathlib import Path
 
 
@@ -255,3 +256,137 @@ def test_upload_panel_mentions_paste_screenshot(client):
 
     assert "直接粘贴截图" in html
     assert "js/upload-form.js" in html
+
+
+def test_file_search_filters_list_and_keeps_keyword(client, app):
+    """搜索只展示匹配文件，并给出找到数量；关键词回填到输入框。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "alpha.txt").write_text("a", encoding="utf-8")
+    (upload_root / "beta.pdf").write_bytes(b"b")
+
+    html = client.get("/file/?q=ALPHA").get_data(as_text=True)
+
+    assert "alpha.txt" in html
+    assert "beta.pdf" not in html
+    assert "找到 1 个" in html
+    assert 'value="ALPHA"' in html
+    assert "没有找到匹配的文件" not in html
+
+
+def test_file_type_filter_and_empty_state(client, app):
+    """类型筛选只保留对应大类；没有匹配时给出区别于「还没有文件」的空态。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "photo.PNG").write_bytes(b"p")
+    (upload_root / "report.pdf").write_bytes(b"r")
+
+    html = client.get("/file/?type=image").get_data(as_text=True)
+    assert "photo.PNG" in html
+    assert "report.pdf" not in html
+
+    empty = client.get("/file/?type=image&q=missing").get_data(as_text=True)
+    assert "没有找到匹配的文件" in empty
+
+
+def test_file_pagination_keeps_query_state_in_links(client, app):
+    """分页链接保留关键词、类型与排序；越界页码夹到最后一页。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    for index in range(21):
+        (upload_root / f"{index:02}.txt").write_text("x", encoding="utf-8")
+
+    html = client.get("/file/?page=2&sort=name&type=doc&q=txt").get_data(as_text=True)
+
+    assert "第 2 / 2 页" in html
+    assert "20.txt" in html
+    assert "page=1" in html
+    assert "sort=name" in html
+    assert "type=doc" in html
+
+
+def test_batch_download_returns_zip_with_selected_files(client, app):
+    """勾选多个文件打包下载，ZIP 里文件名与内容都完整。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "a.txt").write_text("alpha", encoding="utf-8")
+    (upload_root / "b.md").write_text("beta", encoding="utf-8")
+
+    response = client.get("/file/batch/download?files=a.txt&files=b.md")
+
+    assert response.status_code == 200
+    assert response.mimetype == "application/zip"
+    assert "attachment" in response.headers["Content-Disposition"]
+    with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+        assert sorted(archive.namelist()) == ["a.txt", "b.md"]
+        assert archive.read("a.txt") == b"alpha"
+        assert archive.read("b.md") == b"beta"
+
+
+def test_batch_download_rejects_missing_file(client, app):
+    """有文件不存在时整体拒绝，不下载少了文件的残缺压缩包。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "a.txt").write_text("alpha", encoding="utf-8")
+
+    response = client.get("/file/batch/download?files=a.txt&files=missing.txt")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/file/")
+
+
+def test_batch_delete_returns_fragment_and_message(client, app):
+    """批量删除成功只回文件区片段，前端就地替换。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "a.txt").write_text("alpha", encoding="utf-8")
+    (upload_root / "b.txt").write_text("beta", encoding="utf-8")
+
+    response = client.post(
+        "/file/batch/delete",
+        data={"files": ["a.txt", "b.txt"], "next": "/file/?q=txt"},
+        headers=FRAGMENT_HEADERS,
+    )
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["category"] == "success"
+    assert "已删除 2 个" in payload["message"]
+    assert 'id="file-area"' in payload["files_html"]
+    assert "a.txt" not in payload["files_html"]
+    assert "b.txt" not in payload["files_html"]
+    assert not (upload_root / "a.txt").exists()
+    assert not (upload_root / "b.txt").exists()
+
+
+def test_batch_delete_without_selection_returns_json_error(client):
+    """批量删除没有勾选时回 400 JSON，而不是静默成功。"""
+    response = client.post(
+        "/file/batch/delete", data={}, headers=FRAGMENT_HEADERS
+    )
+
+    assert response.status_code == 400
+    assert "没有选中文件" in response.get_json()["error"]
+
+
+def test_delete_ignores_external_next_and_stays_in_file_module(client, app):
+    """表单里的 next 只允许回到文件页，不能被拿来做站外跳转。"""
+    upload_root = Path(app.config["UPLOAD_FOLDER"])
+    (upload_root / "gone.txt").write_text("x", encoding="utf-8")
+
+    response = client.post(
+        "/file/delete/gone.txt",
+        data={"next": "https://evil.example/"},
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/file/")
+
+
+def test_upload_preserves_filter_after_native_submit(client, app):
+    """普通上传提交后回到带筛选参数的列表，而不是未筛选首页。"""
+    response = client.post(
+        "/file/upload",
+        data={
+            "files": (io.BytesIO(b"x"), "kept.txt"),
+            "next": "/file/?q=kept&type=doc",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/file/?q=kept&type=doc"

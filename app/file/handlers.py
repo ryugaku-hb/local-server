@@ -10,15 +10,63 @@
 所有函数都使用 Flask 的 flash 消息提供用户反馈，并进行适当的输入验证。
 """
 
-from flask import flash, jsonify, redirect, render_template, request, url_for
+from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
+
+from flask import (flash, jsonify, redirect, render_template, request,
+                   send_file, url_for)
 from werkzeug.wrappers import Response as BaseResponse
 
-from .file_operations import save_file
+from .file_operations import build_zip_archive, delete_file, save_file
 from .utils import (allowed_file, ensure_upload_folder_exists, get_file_size,
-                    get_files, preview_kind)
+                    preview_kind, query_files)
 
 # 局部刷新的约定：脚本带这个请求头，服务端只回文件区片段而不是整页
 FRAGMENT_HEADER = "X-Requested-With"
+
+
+def _page_number(value: str | None) -> int:
+    """把页码参数转成 >=1 的整数，非法值回到第一页。"""
+    try:
+        return max(1, int(value or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def listing_args_from_url(url: str | None) -> dict:
+    """从 ``next`` 地址里取回筛选状态；只接受文件模块内部路径。"""
+    if not url:
+        return {}
+    parsed = urlsplit(url)
+    if parsed.scheme or parsed.netloc or parsed.path not in {"/file", "/file/"}:
+        return {}
+    params = parse_qs(parsed.query)
+    return {
+        "query": params.get("q", [""])[0],
+        "file_type": params.get("type", ["all"])[0],
+        "sort": params.get("sort", ["newest"])[0],
+        "page": _page_number(params.get("page", ["1"])[0]),
+    }
+
+
+def safe_return_url(fallback: str | None = None) -> str:
+    """取表单/查询串里的 ``next``，只允许跳回文件模块本地页面。"""
+    next_url = request.values.get("next", "")
+    if next_url:
+        parsed = urlsplit(next_url)
+        if not parsed.scheme and not parsed.netloc and parsed.path in {"/file", "/file/"}:
+            return next_url
+    return fallback or url_for("file.index")
+
+
+def _listing_from_values(values) -> object:
+    """用请求参数组装当前文件列表。"""
+    return query_files(
+        query=values.get("q", ""),
+        file_type=values.get("type", "all"),
+        sort=values.get("sort", "newest"),
+        page=_page_number(values.get("page")),
+    )
 
 
 def index_page() -> str:
@@ -36,27 +84,37 @@ def index_page() -> str:
     # 确保上传文件夹存在
     ensure_upload_folder_exists()
 
-    # 获取文件列表
-    files = get_files()
+    listing = _listing_from_values(request.args)
+    current_url = request.full_path if request.query_string else request.path
 
-    # 渲染模板，传递文件列表和文件大小获取函数
     return render_template(
         "file/index.html",
-        files=files,
+        files=listing.files,
+        listing=listing,
+        next_url=current_url,
         get_file_size=get_file_size,
         preview_kind=preview_kind,
-    )  # render_template(template_name, **context): 渲染指定模板并传递上下文变量
+    )
 
 
-def file_list_fragment() -> str:
-    """只渲染文件区（数量 + 表格 / 空态）。
+def file_list_fragment(
+    query: str = "",
+    file_type: str = "all",
+    sort: str = "newest",
+    page: int = 1,
+    next_url: str | None = None,
+) -> str:
+    """只渲染文件区（搜索栏 + 数量 + 表格 / 空态 + 分页）。
 
-    删除文件后由前端就地替换这一块，页面滚动位置与上传区状态都不受影响。
+    删除、上传后由前端就地替换这一块，页面滚动位置与筛选状态都不受影响。
     """
     ensure_upload_folder_exists()
+    listing = query_files(query=query, file_type=file_type, sort=sort, page=page)
     return render_template(
         "file/_file_area.html",
-        files=get_files(),
+        files=listing.files,
+        listing=listing,
+        next_url=next_url or url_for("file.index"),
         get_file_size=get_file_size,
         preview_kind=preview_kind,
     )
@@ -67,7 +125,7 @@ def _upload_failed(message: str, category: str = "warning") -> BaseResponse:
     if request.headers.get(FRAGMENT_HEADER) == "fetch":
         return jsonify({"error": message, "message": message, "category": category}), 400
     flash(message=message, category=category)
-    return redirect(request.url)
+    return redirect(safe_return_url())
 
 
 def upload_handler() -> BaseResponse:
@@ -145,18 +203,21 @@ def upload_handler() -> BaseResponse:
     # 只发一条汇总消息
     message, category = _summarize_upload(succeeded, failed, rejected, renamed)
 
+    target_url = safe_return_url()
     if request.headers.get(FRAGMENT_HEADER) == "fetch":
         # XHR 上传：回文案 + 最新的文件区片段，前端就地替换、页面不跳不滚
         return jsonify(
             {
                 "message": message,
                 "category": category,
-                "files_html": file_list_fragment(),
+                "files_html": file_list_fragment(
+                    next_url=target_url, **listing_args_from_url(target_url)
+                ),
             }
         )
 
     flash(message=message, category=category)
-    return redirect(url_for("file.index"))
+    return redirect(target_url)
 
 
 def _join_names(names: list[str], limit: int = 3) -> str:
@@ -221,3 +282,77 @@ def _summarize_upload(
         f"{len(succeeded)} 个文件上传成功，{problems} 个失败（{detail}）{rename_note}",
         "warning",
     )
+
+
+def _batch_delete_message(succeeded: list[str], failed: list[str]) -> tuple[str, str]:
+    """把批量删除结果压成一条提示。"""
+    if not failed:
+        return f"已删除 {len(succeeded)} 个文件。", "success"
+    if not succeeded:
+        return f"{len(failed)} 个文件删除失败：{_join_names(failed)}", "danger"
+    return (
+        f"已删除 {len(succeeded)} 个，{len(failed)} 个失败：{_join_names(failed)}",
+        "warning",
+    )
+
+
+def batch_delete_handler() -> BaseResponse:
+    """批量删除选中的文件；局部刷新回片段，普通提交走 flash + 重定向。"""
+    filenames = list(dict.fromkeys(request.form.getlist("files")))
+    target_url = safe_return_url()
+
+    if not filenames:
+        message = "没有选中文件，请先勾选要删除的文件。"
+        if request.headers.get(FRAGMENT_HEADER) == "fetch":
+            return jsonify({"error": message, "message": message}), 400
+        flash(message=message, category="warning")
+        return redirect(target_url)
+
+    succeeded: list[str] = []
+    failed: list[str] = []
+    for filename in filenames:
+        result = delete_file(filename)
+        if result.success:
+            succeeded.append(filename)
+        else:
+            failed.append(filename)
+
+    message, category = _batch_delete_message(succeeded, failed)
+    if request.headers.get(FRAGMENT_HEADER) == "fetch":
+        return jsonify(
+            {
+                "message": message,
+                "category": category,
+                "files_html": file_list_fragment(
+                    next_url=target_url, **listing_args_from_url(target_url)
+                ),
+            }
+        )
+
+    flash(message=message, category=category)
+    return redirect(target_url)
+
+
+def batch_download_handler() -> BaseResponse:
+    """把选中的文件打成一个 ZIP 下载；文件名非法或缺失时不下载残缺包。"""
+    filenames = list(dict.fromkeys(request.args.getlist("files")))
+    target_url = safe_return_url()
+
+    if not filenames:
+        flash("没有选中文件，请先勾选要打包的文件。", "warning")
+        return redirect(target_url)
+
+    result = build_zip_archive(filenames)
+    if not result.success or result.archive is None:
+        flash(f"打包失败：{result.error}", "danger")
+        return redirect(target_url)
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    response = send_file(
+        result.archive,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name=f"files-{stamp}.zip",
+    )
+    response.call_on_close(result.archive.close)
+    return response

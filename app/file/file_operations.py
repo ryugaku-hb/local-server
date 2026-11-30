@@ -14,8 +14,10 @@
 
 import os
 import shutil
+import zipfile
 from dataclasses import dataclass
-from typing import Optional
+from tempfile import SpooledTemporaryFile
+from typing import BinaryIO, Optional
 
 from flask import Response, abort, send_file, send_from_directory
 from werkzeug.datastructures import FileStorage
@@ -45,6 +47,16 @@ class SaveResult:
     filename: str
     error: Optional[str] = None
     renamed: bool = False
+
+
+@dataclass
+class ZipResult:
+    """批量打包结果：归档留在内存/临时文件里，由响应关闭时释放。"""
+
+    success: bool
+    archive: Optional[BinaryIO] = None
+    count: int = 0
+    error: Optional[str] = None
 
 
 @dataclass
@@ -243,6 +255,42 @@ def preview_file(filename: str) -> Response:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Cache-Control"] = "private, max-age=300"
     return response
+
+
+def build_zip_archive(filenames: list[str]) -> ZipResult:
+    """把多个上传文件打包成一个 ZIP。
+
+    先逐个校验路径与存在性，全部合法才创建归档；任何名字非法或缺失都
+    整体失败，避免下载到一个少了文件的压缩包。归档优先留在内存，超过
+    32 MB 自动滚到临时文件，不会把几个 GB 的上传目录一次性读进内存。
+    """
+    names = list(dict.fromkeys(filenames))
+    if not names:
+        return ZipResult(success=False, error="没有选中文件。")
+
+    valid: list[tuple[str, str]] = []
+    for filename in names:
+        try:
+            file_path = resolve_upload_path(filename)
+        except ValueError as e:
+            return ZipResult(success=False, error=f"{filename}：{e}")
+        if not os.path.isfile(file_path):
+            return ZipResult(success=False, error=f"文件 {filename} 不存在。")
+        valid.append((filename, file_path))
+
+    archive = SpooledTemporaryFile(max_size=32 * 1024 * 1024, mode="w+b")
+    try:
+        with zipfile.ZipFile(
+            archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
+        ) as zip_file:
+            for filename, file_path in valid:
+                zip_file.write(file_path, arcname=filename)
+        archive.seek(0)
+    except Exception as e:
+        archive.close()
+        return ZipResult(success=False, error=f"打包失败：{e}")
+
+    return ZipResult(success=True, archive=archive, count=len(valid))
 
 
 def delete_file(filename: str) -> DeleteResult:
