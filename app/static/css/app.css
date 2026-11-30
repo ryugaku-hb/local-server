@@ -855,6 +855,14 @@ button.selected-remove:focus {
   font-size: 0.84rem;
 }
 
+/* 焦点一律画实线圆环：Firefox 等浏览器默认会给表单控件加虚线描边 */
+.file-search-keyword input[type="search"]:focus,
+.file-search-keyword input[type="search"]:focus-visible {
+  outline: none;
+  border-color: var(--pico-primary);
+  box-shadow: 0 0 0 3px var(--pico-primary-focus);
+}
+
 .file-search-select {
   width: auto;
   min-width: 6.4rem;
@@ -878,10 +886,21 @@ button.selected-remove:focus {
   border-radius: 999px !important;
 }
 
+.file-filter-group:focus-within {
+  border-color: var(--pico-primary);
+  box-shadow: 0 0 0 3px var(--pico-primary-focus);
+}
+
 .file-filter-group .file-search-select {
   border: 0;
   border-radius: 999px;
   background-color: transparent;
+  box-shadow: none;
+}
+
+.file-filter-group .file-search-select:focus,
+.file-filter-group .file-search-select:focus-visible {
+  outline: none;
   box-shadow: none;
 }
 
@@ -890,13 +909,17 @@ button.selected-remove:focus {
   border-radius: 0;
 }
 
-.file-search-submit {
+/* 表单带 role="search"，Pico 默认会给首个之后的控件套「右半边胶囊」圆角；
+   筛选和清除必须显式覆盖，否则会变成椭圆或半椭圆 */
+button.compact.file-search-submit {
   display: grid;
   place-items: center;
+  box-sizing: border-box;
   width: 2.4rem;
+  min-width: 2.4rem;
   height: 2.4rem;
   padding: 0;
-  border-radius: 999px !important;
+  border-radius: 50% !important;
   box-shadow: none;
 }
 
@@ -905,26 +928,48 @@ button.selected-remove:focus {
   height: 17px;
 }
 
+.file-search-submit:focus {
+  outline: none;
+}
+
+.file-search-submit:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
+}
+
 .file-search-clear {
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  color: var(--app-muted);
+  box-sizing: border-box;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid transparent;
+  border-radius: 50% !important;
+  background-color: transparent;
+  color: #4b5563;
   font-size: 0;
   text-decoration: none;
 }
 
 .file-search-clear svg {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
 }
 
 .file-search-clear:hover {
-  color: var(--pico-primary);
-  background-color: #f0f1f7;
+  color: var(--pico-primary) !important;
+  border-color: transparent !important;
+  background-color: #f0f1f7 !important;
   text-decoration: none;
+}
+
+.file-search-clear:focus {
+  outline: none;
+}
+
+.file-search-clear:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
 }
 
 .file-batch-form {
@@ -1182,7 +1227,7 @@ button.compact.delete-icon {
   }
 
   .file-search-clear {
-    flex: 0 0 2rem;
+    flex: 0 0 2.4rem;
   }
 
   .file-batch-bar {

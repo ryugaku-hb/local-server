@@ -401,3 +401,12 @@ def test_file_search_toolbar_groups_filters_and_uses_icon_actions(client):
     assert 'aria-label="排序方式"' in html
     assert 'aria-label="筛选"' in html
     assert 'aria-label="清除筛选"' in html
+
+
+def test_file_search_toolbar_always_shows_clear_action(client, app):
+    """默认无筛选时也保留清除按钮，用户不必先筛选才能看到它。"""
+    (Path(app.config["UPLOAD_FOLDER"]) / "kept.txt").write_text("x", encoding="utf-8")
+
+    html = client.get("/file/").get_data(as_text=True)
+
+    assert 'aria-label="清除筛选"' in html

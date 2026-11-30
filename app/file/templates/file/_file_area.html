@@ -134,14 +134,12 @@
                 <path d="M4.5 5h15l-5.8 6.8v5.1l-3.4 1.8v-6.9z" />
             </svg>
         </button>
-        {% if listing.query or listing.file_type != 'all' or listing.sort != 'newest' %}
         <a class="file-search-clear" href="{{ url_for('file.index') }}" aria-label="清除筛选" title="清除筛选">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18" />
             </svg>
         </a>
-        {% endif %}
     </form>
     {% endif %}
 
