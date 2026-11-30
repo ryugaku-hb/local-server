@@ -45,6 +45,16 @@ class Post:
         self.device = device
         self.timestamp = timestamp or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    @property
+    def day(self) -> str:
+        """发布时间所在的日期（YYYY-MM-DD），列表按天分组用。"""
+        return self.timestamp[:10]
+
+    @property
+    def time(self) -> str:
+        """发布时间中的 HH:MM，列表里只展示到分钟。"""
+        return self.timestamp[11:16]
+
     def to_dict(self) -> dict:
         """转成可直接 JSON 序列化的字典。"""
         return {

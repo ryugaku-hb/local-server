@@ -1,5 +1,8 @@
 """BBS 视图层测试：转义只发生一次、按 ID 删除、页面可渲染。"""
 
+from datetime import datetime, timedelta
+
+from app.bbs.models import Post
 from app.bbs.repository import PostRepository
 
 
@@ -98,3 +101,51 @@ def test_delete_unknown_id_returns_json_for_inline_refresh(client):
 
     assert response.status_code == 404
     assert response.get_json()["error"]
+
+
+def test_timeline_groups_posts_by_day_and_keeps_descending_order(client, app):
+    """时间线先按天分组，且今天的帖子排在昨天前面。"""
+    repo = PostRepository(app.config["BBS_DB_FILE"])
+    today = datetime.now()
+    yesterday = today - timedelta(days=1)
+
+    repo.add_post(
+        Post(
+            "今天的第一条",
+            "c1",
+            "127.0.0.1",
+            "刘学",
+            timestamp=today.strftime("%Y-%m-%d 09:00:00"),
+            device="macOS · Chrome 142",
+        )
+    )
+    repo.add_post(
+        Post(
+            "今天的第二条",
+            "c2",
+            "127.0.0.1",
+            "刘学",
+            timestamp=today.strftime("%Y-%m-%d 13:45:00"),
+        )
+    )
+    repo.add_post(
+        Post(
+            "昨天的帖子",
+            "c3",
+            "127.0.0.1",
+            "刘学",
+            timestamp=yesterday.strftime("%Y-%m-%d 20:00:00"),
+        )
+    )
+
+    html = client.get("/bbs/").get_data(as_text=True)
+
+    assert '<div class="feed-day">' in html
+    assert "今天" in html
+    assert "2 条更新" in html
+    assert f"{yesterday.month}月{yesterday.day}日" in html
+    assert "1 条更新" in html
+    assert '<span class="tl-avatar">刘</span>' in html
+    # 时间倒序：13:45 排在 09:00 前面
+    assert html.index("今天的第二条") < html.index("今天的第一条")
+    assert html.index("今天的第一条") < html.index("昨天的帖子")

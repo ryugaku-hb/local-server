@@ -53,7 +53,7 @@ def test_post_records_device_from_user_agent(client, app):
 
     html = client.get("/bbs/").get_data(as_text=True)
     assert "iPhone · Safari 18.1" in html
-    assert "meta-device" in html
+    assert 'class="tl-tag"' in html
 
 
 def test_old_database_gains_device_column(tmp_path):

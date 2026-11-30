@@ -1,59 +1,80 @@
-{# 帖子列表：分隔线列表，一屏能看更多条。
-   标题、正文、署名/时间/IP/设备前各带一枚小图标，方便一眼扫读。 #}
-{% import "bbs/_icons.html" as icon with context %}
+{# 帖子列表：按天分组的时间线。
+   左侧头像和竖线负责顺序，右侧依次是署名/时间/IP、标题、正文和来源标签。 #}
 <div class="post-list">
 
-    {% for post in posts %}
-    <div class="post-item">
-
-        {# 标题与删除按钮同一行；删除是次要操作，桌面端 hover 才显现 #}
-        <div class="post-head">
-            <h3 class="post-title">
-                <span class="post-title-icon">{{ icon.svg("title", 15) }}</span>
-                <span class="post-title-text">{{ post.title }}</span>
-            </h3>
-            {# page 让删除后停在原页；post-delete-form 是局部刷新的钩子 #}
-            <form action="{{ url_for('bbs.delete_post', post_id=post.id, page=page) }}" method="post"
-                class="post-actions post-delete-form"
-                onsubmit="return confirm('确定删除这条帖子？删除后无法恢复。');">
-                <button type="submit" class="post-delete delete-icon"
-                    aria-label="删除帖子：{{ post.title }}" title="删除帖子">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4.5 7h15" />
-                        <path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7" />
-                        <path d="M6.8 7l.8 11.5A1.8 1.8 0 0 0 9.4 20h5.2a1.8 1.8 0 0 0 1.8-1.5L17.2 7" />
-                        <path d="M10.3 10.6v5.2M13.7 10.6v5.2" />
-                    </svg>
-                </button>
-            </form>
-        </div>
-
-        {# 元信息：署名 · 时间 · IP · 发帖时的设备 #}
-        <p class="post-meta">
-            <span class="meta-item">
-                {{ icon.svg("user") }}<span class="post-author">{{ post.author or '匿名用户' }}</span>
-            </span>
-            <span class="meta-item">{{ icon.svg("clock") }}<span>{{ post.timestamp }}</span></span>
-            {% if post.ip %}
-            <span class="meta-item">{{ icon.svg("ip") }}<span>{{ post.ip }}</span></span>
-            {% endif %}
-            {% if post.device %}
-            <span class="meta-item meta-device" title="发布这条帖子时所用的设备">
-                {{ icon.svg("device") }}<span>{{ post.device }}</span>
-            </span>
-            {% endif %}
-        </p>
-
-        {# 正文保留原始换行；超长的内容先折叠，由 JS 补「展开全文」 #}
-        <div class="post-body">
-            <span class="post-content-icon">{{ icon.svg("content", 15) }}</span>
-            <div class="post-content-wrap">
-                <div class="post-content">{{ post.content }}</div>
-            </div>
-        </div>
-
+    {% for day, day_posts in post_groups %}
+    <div class="feed-day">
+        <strong>
+            {%- if day == today -%}
+            今天
+            {%- elif day[:4] == today[:4] -%}
+            {{ day[5:7] | int }}月{{ day[8:10] | int }}日
+            {%- else -%}
+            {{ day[:4] }}年{{ day[5:7] | int }}月{{ day[8:10] | int }}日
+            {%- endif -%}
+        </strong>
+        <span>{{ day_posts | length }} 条更新</span>
     </div>
+
+    {% for post in day_posts %}
+    <div class="post-item{% if loop.last %} is-day-last{% endif %}">
+
+        {# 头像与竖线：最后一条不再向下延伸，避免悬空线头 #}
+        <div class="tl-rail" aria-hidden="true">
+            <span class="tl-avatar">{{ (post.author or '匿名用户')[:1] }}</span>
+            {% if not loop.last %}<span class="tl-line"></span>{% endif %}
+        </div>
+
+        <div class="tl-main">
+            {# 元信息：署名 · 时间 · IP #}
+            <div class="tl-meta">
+                <span class="tl-author">{{ post.author or '匿名用户' }}</span>
+                <span class="tl-dot"></span>
+                <time datetime="{{ post.timestamp }}" title="{{ post.timestamp }}">{{ post.time }}</time>
+                {% if post.ip %}
+                <span class="tl-dot"></span>
+                <span>{{ post.ip }}</span>
+                {% endif %}
+            </div>
+
+            {# 标题与删除按钮同一行；删除是次要操作，桌面端 hover 才显现 #}
+            <div class="post-head">
+                <h3 class="post-title">{{ post.title }}</h3>
+                {# page 让删除后停在原页；post-delete-form 是局部刷新的钩子 #}
+                <form action="{{ url_for('bbs.delete_post', post_id=post.id, page=page) }}" method="post"
+                    class="post-actions post-delete-form"
+                    onsubmit="return confirm('确定删除这条帖子？删除后无法恢复。');">
+                    <button type="submit" class="post-delete delete-icon"
+                        aria-label="删除帖子：{{ post.title }}" title="删除帖子">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4.5 7h15" />
+                            <path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7" />
+                            <path d="M6.8 7l.8 11.5A1.8 1.8 0 0 0 9.4 20h5.2a1.8 1.8 0 0 0 1.8-1.5L17.2 7" />
+                            <path d="M10.3 10.6v5.2M13.7 10.6v5.2" />
+                        </svg>
+                    </button>
+                </form>
+            </div>
+
+            {# 正文保留原始换行；超长的内容先折叠，由 JS 补「展开全文」 #}
+            <div class="post-content">{{ post.content }}</div>
+
+            {# 来源：发帖设备与本机访问，做成轻量标签 #}
+            {% set local_ip = post.ip in ('127.0.0.1', '::1') %}
+            {% if post.device or local_ip %}
+            <div class="tl-tags">
+                {% if post.device %}
+                <span class="tl-tag" title="发布这条帖子时所用的设备">{{ post.device }}</span>
+                {% endif %}
+                {% if local_ip %}
+                <span class="tl-tag">来自本机</span>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
     {% else %}
     <p class="empty">还没有帖子，在上面写下第一条吧。</p>
     {% endfor %}

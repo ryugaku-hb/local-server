@@ -34,26 +34,108 @@
   gap: 0.75rem;
 }
 
-/* ---------- 帖子列表 ---------- */
+/* ---------- 帖子列表：时间线 ---------- */
 
 .post-list {
-  margin: 0 -0.5rem;
+  margin: 0;
 }
 
-/* 每条之间用极淡的线分隔，hover 时整行轻微泛底 */
+.feed-day {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.1rem 0 1.15rem;
+  color: #6b7280;
+  font-size: 0.78rem;
+}
+
+.feed-day:not(:first-child) {
+  margin-top: 1.55rem;
+}
+
+.feed-day strong {
+  color: #4f46e5;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.feed-day::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #eff1f5;
+}
+
 .post-item {
-  padding: 0.85rem 0.5rem;
-  border-bottom: 1px solid #eff1f5;
-  border-radius: 0.5rem;
-  transition: background-color 0.12s ease;
+  display: flex;
+  gap: 0.95rem;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 
-.post-item:hover {
-  background-color: #fafbfd;
+.tl-rail {
+  display: flex;
+  flex: 0 0 2rem;
+  flex-direction: column;
+  align-items: center;
 }
 
-.post-item:last-child {
-  border-bottom: 0;
+.tl-avatar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.tl-line {
+  flex: 1;
+  width: 1px;
+  margin-top: 0.35rem;
+  background: #e8ebf2;
+}
+
+.tl-main {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 1.45rem;
+}
+
+.post-list .post-item.is-day-last .tl-main {
+  padding-bottom: 0.45rem;
+}
+
+.tl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.22rem;
+  color: #8a919f;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.tl-author {
+  color: #374151;
+  font-weight: 600;
+}
+
+.tl-dot {
+  width: 2px;
+  height: 2px;
+  background: #c7cbd4;
+  border-radius: 50%;
 }
 
 .post-head {
@@ -64,33 +146,13 @@
 }
 
 .post-title {
-  display: flex;
   flex: 1;
-  align-items: flex-start;
   min-width: 0;
-  gap: 0.45rem;
-  margin: 0;
-  font-size: 1.02rem;
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.45;
-  letter-spacing: -0.005em;
-}
-
-/* 标题前的对话气泡：浅靛蓝底块，和正文的线性图标区分开 */
-.post-title-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  padding: 0.12rem;
-  margin-top: 0.05rem;
-  color: #6366f1;
-  background-color: #eef2ff;
-  border-radius: 0.4rem;
-}
-
-.post-title-text {
-  min-width: 0;
+  letter-spacing: -0.01em;
   word-break: break-word;
 }
 
@@ -156,86 +218,29 @@
   }
 }
 
-/* 元信息：署名稍重，时间与来源用等宽数字 */
-.post-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.68rem;
-  margin: 0.3rem 0 0.55rem;
-  font-size: 0.8125rem;
-  color: #6b7280;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 每项「图标 + 文字」：图标不参与换行，文字过长时自己折 */
-.meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  min-width: 0;
-}
-
-/* 发帖设备做成小胶囊，和 IP、时间这类纯文本拉开一点层次 */
-.meta-device {
-  padding: 0.1rem 0.45rem;
-  color: #4b5563;
-  background-color: #f4f5f7;
-  border-radius: 0.4rem;
-}
-
-.meta-device .post-icon {
-  color: #9aa1ad;
-}
-
-.post-icon {
-  display: block;
-  flex: 0 0 auto;
-  color: #a3aab6;
-}
-
-.post-author {
-  color: #374151;
-  font-weight: 500;
-}
-
-/* 旧的「·」分隔符已由弹性间距取代，保留规则以防其他模板沿用 */
-.post-meta .dot {
-  margin: 0 0.15rem;
-  color: #c7cbd4;
-}
-
-/* 正文前的小图标与文字左对齐；正文宽度仍占满剩余空间 */
-.post-body {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.45rem;
-}
-
-.post-content-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  margin-top: 0.17rem;
-  padding: 0.12rem;
-  color: #9aa1ad;
-  background-color: #f4f6fa;
-  border-radius: 0.4rem;
-}
-
-.post-content-wrap {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 正文保留用户输入的换行与空格 */
 .post-content {
-  font-size: 0.9375rem;
+  margin: 0;
+  color: #374151;
+  font-size: 0.9rem;
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: #1f2937;
+}
+
+.tl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.tl-tag {
+  padding: 0.12rem 0.45rem;
+  color: #6b7280;
+  background: #f6f7fa;
+  border: 1px solid #eff1f5;
+  border-radius: 999px;
+  font-size: 0.72rem;
 }
 
 /* 超长内容先折叠，由 JS 补「展开全文」按钮 */
@@ -260,6 +265,29 @@
 
 .post-expand:hover {
   text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+  .post-item {
+    gap: 0.7rem;
+  }
+
+  .tl-rail {
+    flex-basis: 1.8rem;
+  }
+
+  .tl-avatar {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+
+  .post-title {
+    font-size: 1rem;
+  }
+
+  .post-content {
+    font-size: 0.875rem;
+  }
 }
 
 /* ---------- 分页 ---------- */

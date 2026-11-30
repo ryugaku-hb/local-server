@@ -11,6 +11,8 @@ BBS 处理函数：把 HTTP 输入交给业务层与持久化层
 
 import logging
 import math
+from datetime import datetime
+from itertools import groupby
 from typing import Union
 
 from flask import (current_app, flash, jsonify, redirect, render_template,
@@ -50,6 +52,15 @@ def _wants_fragment() -> bool:
     return request.headers.get(FRAGMENT_HEADER) == "fetch"
 
 
+def _group_posts_by_day(posts: list) -> list[tuple[str, list]]:
+    """把已按时间倒序的帖子按日期分组，保持原有顺序。
+
+    Jinja 的 groupby 会重新排序，直接把分组后的日期倒过来；
+    这里用 itertools.groupby，输入已是倒序，输出就仍是倒序。
+    """
+    return [(day, list(items)) for day, items in groupby(posts, key=lambda post: post.day)]
+
+
 def _list_context(page: int = 1) -> dict:
     """组装帖子区渲染需要的数据：列表、当前页、总页数、总数。
 
@@ -60,7 +71,14 @@ def _list_context(page: int = 1) -> dict:
     pages = max(1, math.ceil(total / PAGE_SIZE))
     page = min(max(page, 1), pages)
     posts = repo.list_posts(limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
-    return {"posts": posts, "page": page, "pages": pages, "total": total}
+    return {
+        "posts": posts,
+        "post_groups": _group_posts_by_day(posts),
+        "today": datetime.now().strftime("%Y-%m-%d"),
+        "page": page,
+        "pages": pages,
+        "total": total,
+    }
 
 
 def _current_page(pages: int) -> int:
@@ -101,7 +119,13 @@ def index_page() -> str:
         # 处理可能的数据库 / 文件读取错误
         flash(f"加载帖子失败：{str(e)}", "danger")
         return render_template(
-            "bbs/index.html", posts=[], page=1, pages=1, total=0
+            "bbs/index.html",
+            posts=[],
+            post_groups=[],
+            today=datetime.now().strftime("%Y-%m-%d"),
+            page=1,
+            pages=1,
+            total=0,
         )
 
 

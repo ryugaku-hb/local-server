@@ -255,7 +255,9 @@ function bindEnterToSubmit(formEl) {
  * @param {ParentNode} root - 搜索范围；局部刷新后只处理新插入的节点。
  */
 function collapseLongPosts(root) {
-  const LIMIT = 256; // px，约等于 16rem
+  // 与样式里的 max-height: 16rem 保持一致；根字号会随 Pico 的响应式字号变化
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const LIMIT = rem * 16;
   root.querySelectorAll(".post-content").forEach(function (el) {
     // 处理过的跳过，避免重复插按钮
     if (el.dataset.foldInit) return;

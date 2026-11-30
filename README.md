@@ -102,7 +102,7 @@ Pico 是「语义化」框架：写 `<h1>`、`<form>`、`<table>`、`<button>` �
 - `app/static/js/scroll-memory.js`：文件 / 留言板来回切换时记住滚动位置
 - `app/static/js/file-preview.js`：图片、视频、PDF 的全屏预览浮层（左右切换、键盘、手机滑动）
 - `app/static/js/lan-qr.js`：地址条二维码按钮与原生 `dialog` 浮层的打开/关闭
-- `app/bbs/static/css/styles.css`：留言板的写帖区、帖子列表（含标题与元信息图标）、分页与正文折叠
+- `app/bbs/static/css/styles.css`：留言板的写帖区、按天分组的时间线、分页与正文折叠
 - `app/bbs/static/js/post_form.js`：发帖的局部提交、校验提示、长文折叠与署名记忆
 
 改主题色只需动 `app.css` 顶部的 `--pico-primary` 几行，全站按钮、链接、高亮会一起变。没有构建步骤，改完刷新即可（Flask 会缓存已编译模板，改了模板要重启进程）。升级 Pico 只需要替换 `vendor/pico.min.css` 一个文件。
@@ -141,7 +141,7 @@ data/
 
 ### 帖子存在哪
 
-帖子存在 `data/bbs/posts.db`（SQLite 单文件），发帖、删帖都是单行事务，列表按 `created_at` 倒序、每页 10 条，`?page=N` 翻页（越界或非法页码会自动夹到合法范围）。
+帖子存在 `data/bbs/posts.db`（SQLite 单文件），发帖、删帖都是单行事务，列表按 `created_at` 倒序、每页 10 条并按天分组，`?page=N` 翻页（越界或非法页码会自动夹到合法范围）。
 
 如果历史上用过 `posts.json`：首次启动时若库里还没有帖子、而 `data/bbs/posts.json` 存在，会自动导入全部记录，然后把原文件改名为 `posts.json.migrated-<时间戳>` 留档（不会删除，确认无误后可自行清理）。
 
