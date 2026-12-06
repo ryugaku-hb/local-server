@@ -58,7 +58,10 @@ def _group_posts_by_day(posts: list) -> list[tuple[str, list]]:
     Jinja 的 groupby 会重新排序，直接把分组后的日期倒过来；
     这里用 itertools.groupby，输入已是倒序，输出就仍是倒序。
     """
-    return [(day, list(items)) for day, items in groupby(posts, key=lambda post: post.day)]
+    return [
+        (day, list(items))
+        for day, items in groupby(posts, key=lambda post: post.day)
+    ]
 
 
 def _list_context(page: int = 1) -> dict:
@@ -91,20 +94,15 @@ def _current_page(pages: int) -> int:
 
 
 def index_page() -> str:
-    """BBS 首页处理函数
+    """渲染 BBS 整页：当前页帖子、按天分组，以及前端 maxlength 用的字段上限。
 
-    取当前页帖子并渲染首页模板。
-    按时间倒序显示，最新的帖子在前；字段长度上限一并传给模板，
-    让前端 maxlength 与后端校验保持同一份来源。
+    字段上限一并传给模板，保证前端限制与后端校验来自同一处常量。
 
     Returns:
-        str: 渲染后的 HTML 页面
-
-    Raises:
-        TemplateNotFound: 如果模板文件不存在
+        str: 渲染后的 HTML 页面。
     """
     try:
-        # 页码要按 TOTAL 给出的页数夹取，所以先取总数再取当页数据
+        # 页码要先按总页数夹取，所以先取总数，再取当页数据
         repo = _get_post_repo()
         pages = max(1, math.ceil(repo.count_posts() / PAGE_SIZE))
         context = _list_context(_current_page(pages))
@@ -116,7 +114,7 @@ def index_page() -> str:
             **context,
         )
     except Exception as e:
-        # 处理可能的数据库 / 文件读取错误
+        # 数据库损坏或表结构异常时也别白屏：给提示并渲染空列表
         flash(f"加载帖子失败：{str(e)}", "danger")
         return render_template(
             "bbs/index.html",
@@ -143,26 +141,18 @@ def _post_failed(message: str, category: str) -> Union[str, BaseResponse]:
 
 
 def new_post_handler() -> Union[str, BaseResponse]:
-    """新帖子发布处理函数
-
-    处理用户提交的新帖子，包括输入验证、内容清理和保存。
+    """处理新帖提交：取表单 → 校验 → 落库 → 按提交方式返回。
 
     两种返回方式：
     - 普通表单提交：flash 反馈 + 302 回列表（PRG，刷新不会重复发帖）
     - 页内局部刷新（带 FRAGMENT_HEADER）：成功直接回帖子区片段，
       校验失败回 {"error": ...} 的 JSON，前端就地显示，不整页跳转
 
-    验证步骤：
-    1. 检查必需字段是否存在
-    2. 验证字段长度和内容
-    3. 清理和过滤输入内容
-    4. 保存帖子并返回结果
-
     Returns:
         Union[str, BaseResponse]: 重定向响应、帖子区片段或错误 JSON
     """
     try:
-        # 获取表单数据
+        # 三个文本字段统一去首尾空白，避免「只输空格」绕过非空校验
         title = request.form.get("title", "").strip()
         content = request.form.get("content", "").strip()
         author = request.form.get("author", "").strip()
@@ -210,9 +200,7 @@ def _requested_page() -> int:
 
 
 def delete_post_handler(post_id: str) -> Union[str, BaseResponse]:
-    """帖子删除处理函数
-
-    按帖子 ID 删除，包含错误处理。
+    """按帖子 ID 删除，并按提交方式返回整页跳转或帖子区片段。
 
     两种返回方式：
     - 普通表单提交：flash 反馈 + 302 回原页（PRG）
@@ -220,20 +208,18 @@ def delete_post_handler(post_id: str) -> Union[str, BaseResponse]:
       前端就地替换，页面不跳回顶部
 
     Args:
-        post_id (str): 要删除的帖子唯一标识
+        post_id: 要删除的帖子唯一标识。
 
     Returns:
         Union[str, BaseResponse]: 重定向响应、帖子区片段或错误 JSON
 
     Note:
-        目前没有用户认证，任何人都可以删除帖子
-        生产环境应添加权限控制
+        目前没有用户认证，任何人都可以删除帖子；部署到公网前必须加权限控制。
     """
     fragment = _wants_fragment()
     page = _requested_page()
 
     try:
-        # 执行删除操作
         _get_post_repo().delete_post(post_id)
 
         if fragment:

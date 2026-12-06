@@ -1,6 +1,4 @@
-"""
-Flask 应用配置文件
-"""
+"""Flask 应用配置类。"""
 
 import os
 from typing import Set
@@ -21,10 +19,9 @@ from .defaults import (
 
 
 class Config:
-    """基础配置类 (开发/生产通用)
+    """应用配置：类属性即 Flask 配置项。
 
-    包含所有应用的配置项，通过类属性提供给 Flask 应用。
-    Flask 的 app.config.from_object() 方法会使用此类属性。
+    Flask 的 app.config.from_object() 会把这些类属性读进应用配置。
 
     属性说明：
     - PORT: 服务器监听端口
@@ -81,19 +78,14 @@ class Config:
         if not cls.ALLOWED_EXTENSIONS:
             raise ValueError("ALLOWED_EXTENSIONS 不能为空。")
 
-        # 确保上传目录存在
-        os.makedirs(
-            cls.UPLOAD_FOLDER, exist_ok=True
-        )  # os.makedirs() 用于递归创建目录，exist_ok=True 表示如果目录已存在则不报错
+        # 上传目录、数据库目录、日志目录都在启动前建好，运行期直接写入
+        os.makedirs(cls.UPLOAD_FOLDER, exist_ok=True)
 
-        # 确保 BBS 数据目录存在
-        bbs_dir: str = os.path.dirname(
-            cls.BBS_DB_FILE
-        )  # os.path.dirname(path) 返回指定路径的目录部分
+        bbs_dir: str = os.path.dirname(cls.BBS_DB_FILE)
         if bbs_dir:
             os.makedirs(bbs_dir, exist_ok=True)
 
-        # 确保日志目录存在（configure_logging 也会补建，这里提前兜住）
+        # configure_logging 也会补建，这里提前兜住，避免日志目录不存在导致启动失败
         log_dir: str = os.path.dirname(cls.LOG_FILE)
         if log_dir:
             os.makedirs(log_dir, exist_ok=True)
@@ -104,7 +96,7 @@ class Config:
 
     @classmethod
     def print_all(cls) -> None:
-        """打印所有配置项"""
+        """打印全部配置项，调试启动参数时用。"""
         for key in cls.__annotations__:
             value = getattr(cls, key)
             print(f"{key}: {value}")

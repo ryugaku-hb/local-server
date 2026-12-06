@@ -1,12 +1,11 @@
-"""
-BBS 模块的蓝图与路由
+"""BBS 模块的蓝图与路由。
 
-Blueprint 定义和视图放在同一文件：前缀、模板与静态目录一眼可见，
-`__init__.py` 只负责把 bbs_bp 暴露给 create_app。
+蓝图名 bbs，前缀 /bbs；模板与静态资源都放在本模块目录下。
+具体的参数处理与反馈逻辑在 handlers.py。
 
-- 名称: bbs（url_for 写作 bbs.index / bbs.new_post）
-- 前缀: /bbs
-- 模板: 本模块下的 templates/，静态资源: 本模块下的 static/
+- /bbs/                index()            帖子列表（分页）
+- /bbs/new             new_post()         发布新帖
+- /bbs/delete/<id>     delete_post(id)    按 ID 删除
 """
 
 from flask import Blueprint
@@ -24,29 +23,21 @@ bbs_bp = Blueprint(
 
 @bbs_bp.route("/", methods=["GET"])
 def index():
-    """BBS 模块首页路由
-
-    显示所有帖子列表和管理界面。
-    """
+    """帖子列表页，按天分组展示；?page= 控制页码。"""
     return index_page()
 
 
 @bbs_bp.route("/new", methods=["POST"])
 def new_post():
-    """新帖子发布路由
-
-    处理用户提交的新帖子，验证输入后保存到系统。
-    """
+    """接收新帖表单，校验并落库后回到列表。"""
     return new_post_handler()
 
 
 @bbs_bp.route("/delete/<post_id>", methods=["POST"])
 def delete_post(post_id: str):
-    """帖子删除路由
-
-    删除指定帖子，需要 POST 请求确认。
+    """删除指定帖子；用 POST 避免链接预取或误触删除。
 
     Args:
-        post_id (str): 要删除的帖子唯一标识
+        post_id: 要删除的帖子唯一标识。
     """
     return delete_post_handler(post_id)

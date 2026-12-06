@@ -7,7 +7,7 @@
 from .models import Post
 from .repository import PostRepository
 
-# 发帖字段长度上限
+# 发帖字段长度上限（按 Python len 计字符数，不是字节数）
 MAX_TITLE_CHARS = 200
 MAX_CONTENT_CHARS = 5000
 MAX_AUTHOR_CHARS = 50

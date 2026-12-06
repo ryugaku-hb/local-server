@@ -1,13 +1,11 @@
-"""
-文件模块处理函数
+"""文件模块的处理层：列表渲染、上传编排与批量操作。
 
-此模块包含文件上传功能的业务逻辑处理函数：
-- index_page:       显示文件列表页面
-- upload_handler:   处理文件上传
+- index_page / file_list_fragment：整页与局部刷新用的文件区
+- upload_handler：多文件上传，汇总成一条反馈
+- batch_delete_handler / batch_download_handler：批量删除与打包下载
 
-下载与删除的响应逻辑在 views.py 里，这里不再保留纯转发的壳。
-
-所有函数都使用 Flask 的 flash 消息提供用户反馈，并进行适当的输入验证。
+实际的写入、删除与打包在 file_operations.py；这里只负责取参数、组织反馈
+和选择返回整页还是片段。
 """
 
 from datetime import datetime
@@ -34,7 +32,7 @@ def _page_number(value: str | None) -> int:
 
 
 def listing_args_from_url(url: str | None) -> dict:
-    """从 ``next`` 地址里取回筛选状态；只接受文件模块内部路径。"""
+    """从 ``next`` 地址里取回搜索/筛选/排序/页码；只接受文件模块内部路径。"""
     if not url:
         return {}
     parsed = urlsplit(url)
@@ -60,7 +58,7 @@ def safe_return_url(fallback: str | None = None) -> str:
 
 
 def _listing_from_values(values) -> object:
-    """用请求参数组装当前文件列表。"""
+    """用请求参数（查询串或表单）组装当前文件列表。"""
     return query_files(
         query=values.get("q", ""),
         file_type=values.get("type", "all"),
@@ -70,18 +68,14 @@ def _listing_from_values(values) -> object:
 
 
 def index_page() -> str:
-    """文件列表页面处理函数
+    """渲染文件列表整页。
 
-    获取文件列表并渲染首页模板。
-    确保上传目录存在，并传递文件信息到模板。
+    列表参数全部来自查询串；next_url 带上当前查询串，删除/上传后能回到
+    同一筛选条件下的同一页。
 
     Returns:
-        str: 渲染后的 HTML 页面
-
-    Raises:
-        TemplateNotFound: 如果模板文件不存在
+        str: 渲染后的 HTML 页面。
     """
-    # 确保上传文件夹存在
     ensure_upload_folder_exists()
 
     listing = _listing_from_values(request.args)
@@ -129,69 +123,37 @@ def _upload_failed(message: str, category: str = "warning") -> BaseResponse:
 
 
 def upload_handler() -> BaseResponse:
-    """文件上传处理函数
+    """接收一次上传请求里的全部文件，逐个保存后汇总成一条反馈。
 
-    处理用户上传的文件，包括验证、保存和反馈。
-    使用 flash 消息向用户报告上传结果。
-
-    验证步骤：
-    1. 检查请求中是否有文件字段
-    2. 检查用户是否选择了文件
-    3. 验证文件类型是否允许
-    4. 保存文件并处理结果
+    表单字段名固定为 files；任一文件可能因扩展名、文件名或磁盘问题失败，
+    但不影响同批次其它文件。默认走 flash + 重定向，带局部刷新头时改回
+    JSON（文案 + 最新文件区片段）。
 
     Returns:
-        BaseResponse: 重定向响应
-
-    Note:
-        使用 flash 消息提供用户反馈，支持不同类别 (success, warning, danger)
+        BaseResponse: 重定向响应，或局部刷新用的 JSON。
     """
-
-    # --- request.files 说明 ---
-    # Flask 中 request.files 是处理文件上传的核心:
-    # 它是一个类字典 (dict-like) 结构，包含所有通过 <input type="file"> 上传的文件。
-    # 每个 key 对应表单里 <input type="file" name="xxx"> 的 name 值。
-    # 每个 value 是一个 Werkzeug 的 FileStorage 对象，包含文件名、文件内容等信息。
-    #
-    # 示例 HTML 表单:
-    # <form method="POST" enctype="multipart/form-data">
-    #     <input type="file" name="files" multiple>
-    #     <input type="submit" value="上传">
-    # </form>
-    #
-    # 示例用法:
-    # files = request.files.getlist("files")
-    # for file in files:
-    #     file.filename      # 用户上传的文件名
-    #     file.save(path)    # 保存文件到指定路径
-
-    # 检查请求中是否包含文件字段
+    # 字段缺失（表单没带 enctype 或没选文件）与选了空文件是两种提示
     if "files" not in request.files:
-        # 没有文件字段，提示用户选择文件
         return _upload_failed("没有收到文件，请重新选择后上传。")
 
-    # 获取上传的文件对象列表
+    # getlist 一次取出多选的全部文件，每项是 Werkzeug 的 FileStorage
     files = request.files.getlist("files")
 
-    # 检查用户是否选择了文件
     if not files or all(file.filename == "" for file in files):
-        # 没有选择文件，提示用户
         return _upload_failed("还没有选择文件，请先选择要上传的文件。")
 
-    # 初始化结果计数
-    # 分类收集结果，循环里不再逐条 flash（否则上传 10 个文件会弹 11 条消息）
+    # 分类收集结果，循环里不逐条 flash：上传 10 个文件只该有一条汇总消息
     succeeded: list[str] = []
     failed: list[str] = []
     rejected: list[str] = []
     renamed: list[str] = []
 
-    # 处理每个文件
     for file in files:
         if file and file.filename and allowed_file(file.filename):
             result = save_file(file)
 
             if not result.success:
-                # 保存失败，通常是文件名非法或磁盘问题
+                # 名字非法、同名副本过多或磁盘写入失败
                 failed.append(result.filename)
             else:
                 succeeded.append(result.filename)
@@ -200,7 +162,6 @@ def upload_handler() -> BaseResponse:
         else:
             rejected.append(file.filename or "unknown")
 
-    # 只发一条汇总消息
     message, category = _summarize_upload(succeeded, failed, rejected, renamed)
 
     target_url = safe_return_url()
@@ -224,8 +185,8 @@ def _join_names(names: list[str], limit: int = 3) -> str:
     """把文件名列表拼成一句话，超过 limit 个时只列前几个。
 
     Args:
-        names (list[str]): 文件名列表。
-        limit (int): 最多列出几个名字。
+        names: 文件名列表。
+        limit: 最多列出几个名字。
 
     Returns:
         str: 拼接后的文件名描述。

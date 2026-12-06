@@ -4,6 +4,7 @@ from app.bbs.models import Post
 
 
 def test_post_day_and_time_are_derived_from_timestamp():
+    """day 取日期、time 取到分钟，供时间线分组与显示。"""
     post = Post(
         title="标题",
         content="内容",

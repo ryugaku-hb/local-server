@@ -1,15 +1,7 @@
-"""
-Flask 应用工厂模块
+"""Flask 应用工厂。
 
-此模块定义了 Flask 应用的创建函数，包括：
-- 日志配置
-- 应用实例化
-- 配置加载
-- 蓝图注册
-- 路由和错误处理
-
-主要功能：
-- create_app(): 应用工厂函数
+create_app() 统一日志、装配配置与帖子仓库、注册蓝图，并挂上根路径跳转与
+404/413/500 错误页。测试通过传入不同的配置类来隔离数据目录。
 """
 
 import logging
@@ -76,8 +68,7 @@ def configure_logging(config: type[Config]) -> None:
 def create_app(config: type[Config]) -> Flask:
     """创建并配置 Flask 应用实例。
 
-    使用应用工厂模式创建 Flask 应用，支持不同的配置类。
-    注册文件和 BBS 蓝图，设置首页和错误页面。
+    注册文件、BBS 与二维码蓝图，并设置首页跳转和错误页。
 
     Args:
         config: 配置类，包含应用的所有配置项。
@@ -125,12 +116,14 @@ def create_app(config: type[Config]) -> Flask:
     # 定义根路径路由，重定向到文件模块首页
     @app.route("/")
     def home():
+        """根路径统一跳到文件模块，避免访问 / 看到空白页。"""
         return redirect(url_for("file.index"))
 
     # 错误页统一渲染 error.html：给出真实状态码，而不是掩盖成跳转，
     # 否则写错的地址会被当成"提交成功"的 302。
     @app.errorhandler(404)
     def page_not_found(error):
+        """地址不存在时渲染统一错误页，并保留真实的 404 状态码。"""
         return (
             render_template(
                 "error.html",
@@ -143,6 +136,7 @@ def create_app(config: type[Config]) -> Flask:
 
     @app.errorhandler(413)
     def request_entity_too_large(error):
+        """请求体超过 MAX_CONTENT_LENGTH 时给出中文提示与实际上限。"""
         limit = app.config.get("MAX_CONTENT_LENGTH") or 0
         detail = (
             f"本次上传超过了单次 {human_size(limit)} 的上限，请分批上传，"
@@ -160,6 +154,7 @@ def create_app(config: type[Config]) -> Flask:
 
     @app.errorhandler(500)
     def internal_error(error):
+        """未处理异常：完整堆栈进日志，浏览器只看统一错误页。"""
         # 不把堆栈暴露给浏览器，但完整记进日志，便于事后定位
         logger.exception("500 未处理异常：%s", request.path)
         return (

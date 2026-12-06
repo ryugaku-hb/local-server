@@ -1,7 +1,7 @@
 """BBS 数据模型：只有 Post 一个数据类。
 
-持久化（读写 JSON、加锁、损坏备份）在 repository.py，
-业务规则（长度校验、默认值）在 service.py。
+持久化（SQLite 读写、旧 JSON 导入）在 repository.py，
+业务规则（长度校验、默认署名）在 service.py。
 """
 
 from datetime import datetime
@@ -11,7 +11,7 @@ from uuid import uuid4
 class Post:
     """单个帖子。
 
-    字段即数据表结构：id / title / content / ip / author / timestamp / device。
+    属性与 posts 表一一对应；timestamp 落库时写进 created_at 列。
     """
 
     def __init__(

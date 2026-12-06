@@ -41,8 +41,6 @@ def test_upload_rejects_name_with_separator(client):
     assert any("保存失败" in m for m in messages)
 
 
-
-
 def test_file_page_renders(client):
     """文件首页能正常渲染（保证工厂装配没坏）。"""
     assert client.get("/file/").status_code == 200
@@ -223,6 +221,7 @@ def test_preview_rejects_unsupported_type(client, app):
 
 
 def test_preview_missing_file_returns_404(client):
+    """预览不存在的文件回 404，而不是 500 或空响应。"""
     assert client.get("/file/view/nope.jpg").status_code == 404
 
 

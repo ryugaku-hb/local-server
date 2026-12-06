@@ -1,3 +1,5 @@
+"""启动阶段的运行时配置：按需交互提问，并处理调试模式下的主/子进程衔接。"""
+
 import os
 import sys
 
@@ -34,11 +36,11 @@ def get_runtime_config() -> tuple[type[Config], int]:
     Returns:
         tuple: (Config 类, 端口号)
     """
-    # 验证配置
+    # 先校验：DEBUG 与对外监听冲突这类问题不该等到服务起来才发现
     Config.validate()
 
     if os.getenv("WERKZEUG_RUN_MAIN") == "true":
-        # 子进程: 直接复用主进程写进环境变量的端口
+        # 子进程：端口已由主进程写进环境变量，直接复用，避免二次提问
         return Config, Config.PORT
 
     # 主进程：只在可以交互时提问，否则沿用环境变量或默认值

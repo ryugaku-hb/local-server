@@ -1,3 +1,8 @@
+"""默认配置值：全部可用环境变量覆盖，未设置时回落到这里。
+
+路径统一挂在项目根目录的 data/ 下，与启动时的工作目录无关。
+"""
+
 import os
 from pathlib import Path
 from typing import Set
@@ -6,7 +11,7 @@ from typing import Set
 # app/config/defaults.py -> parents[0]=config, [1]=app, [2]=项目根
 BASE_DIR: Path = Path(__file__).resolve().parents[2]
 
-# 端口范围常量
+# 端口范围：低于 1024 是特权端口，绑定通常需要管理员权限，因此从 1024 起算
 MIN_PORT = 1024
 MAX_PORT = 65535
 
@@ -19,7 +24,8 @@ PORT: int = int(os.getenv("FLASK_PORT", 5001))
 MAX_CONTENT_LENGTH: int = int(os.getenv("FLASK_MAX_CONTENT_LENGTH", 500 * 1024 * 1024))
 
 # 会话密钥 (用于 session 和 flash 的加密)
-# Flask 使用此密钥加密会话数据，生产环境应设置强密钥
+# 未设置 FLASK_SECRET_KEY 时每次启动随机生成：跨重启的 session 会失效，
+# 调试模式下主/子进程也会各用一份。局域网长期使用建议固定一个值。
 secret_key_str: str | None = os.getenv("FLASK_SECRET_KEY")
 SECRET_KEY: bytes = secret_key_str.encode("utf-8") if secret_key_str else os.urandom(32)
 

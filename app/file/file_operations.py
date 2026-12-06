@@ -1,15 +1,7 @@
-"""
-文件操作模块
+"""文件系统操作：保存、下载、预览、打包与删除，全部限定在上传目录内。
 
-此模块提供文件系统的基本操作功能，包括保存、下载和删除文件。
-所有操作都针对配置的上传目录进行，并返回结构化的结果对象。
-
-主要功能：
-- save_file: 保存上传的文件，避免覆盖现有文件
-- download_file: 提供文件下载服务
-- delete_file: 删除指定的文件
-
-使用数据类 (SaveResult, DeleteResult) 来封装操作结果，便于调用者处理。
+上层（views.py / handlers.py）负责 HTTP 与提示文案，这里只碰文件系统，
+用 SaveResult / DeleteResult / ZipResult 返回结果，不直接 flash 或渲染。
 """
 
 import os
@@ -17,7 +9,7 @@ import shutil
 import zipfile
 from dataclasses import dataclass
 from tempfile import SpooledTemporaryFile
-from typing import BinaryIO, Optional
+from typing import BinaryIO, Iterator, Optional
 
 from flask import Response, abort, send_file, send_from_directory
 from werkzeug.datastructures import FileStorage
@@ -33,14 +25,13 @@ from .utils import preview_mimetype, preview_kind, resolve_upload_path
 
 @dataclass
 class SaveResult:
-    """表示文件保存操作的结果。
-
-    用于封装文件保存的成功状态、文件名和可能的错误信息。
+    """文件保存结果。
 
     Attributes:
-        success (bool): 操作是否成功。
-        filename (str): 被尝试保存的文件名。
-        error (Optional[str]): 失败时的错误信息；成功时为 None。
+        success: 是否成功落盘。
+        filename: 最终落盘的文件名；失败时是用户提交的原名。
+        error: 失败原因；成功时为 None。
+        renamed: 是否因同名而自动改成了 name(n).ext。
     """
 
     success: bool
@@ -51,7 +42,16 @@ class SaveResult:
 
 @dataclass
 class ZipResult:
-    """批量打包结果：归档留在内存/临时文件里，由响应关闭时释放。"""
+    """批量打包结果。
+
+    归档优先留在内存，超过阈值自动滚到临时文件，由响应关闭时释放。
+
+    Attributes:
+        success: 是否成功生成归档。
+        archive: 可读的 ZIP 文件对象；失败时为 None。
+        count: 实际打进包里的文件数。
+        error: 失败原因；成功时为 None。
+    """
 
     success: bool
     archive: Optional[BinaryIO] = None
@@ -61,14 +61,12 @@ class ZipResult:
 
 @dataclass
 class DeleteResult:
-    """表示文件删除操作的结果。
-
-    用于封装文件删除的成功状态、文件名和可能的错误信息。
+    """文件删除结果。
 
     Attributes:
-        success (bool): 操作是否成功。
-        filename (str): 被尝试删除的文件名。
-        error (Optional[str]): 失败时的错误信息；成功时为 None。
+        success: 是否成功删除。
+        filename: 被尝试删除的文件名。
+        error: 失败原因；成功时为 None。
     """
 
     success: bool
@@ -81,11 +79,18 @@ class DeleteResult:
 # ==============================================================================
 
 
-def _candidate_names(filename: str, limit: int = 99):
+def _candidate_names(filename: str, limit: int = 99) -> Iterator[str]:
     """依次给出原名与 name(1)..name(limit) 的候选名。
 
-    只生成名字、不碰文件系统；是否存在交给下面的原子创建来判定，
+    只生成名字、不碰文件系统；名字是否被占用交给下面的原子创建来判定，
     避免「先查再写」之间被并发请求插队。
+
+    Args:
+        filename: 用户提交的文件名。
+        limit: 同名副本的尝试上限。
+
+    Yields:
+        str: 从原名开始的候选文件名。
     """
     yield filename
     stem, ext = os.path.splitext(filename)
@@ -127,25 +132,18 @@ def _reserve_path(filename: str, limit: int = 99) -> str:
 def save_file(file: FileStorage) -> SaveResult:
     """保存上传的文件到上传目录。
 
-    执行以下检查：
-    1. 检查文件名是否有效（非空且非 None）
-    2. 检查文件名安全性（防止路径遍历攻击）
-    3. 同名文件不覆盖：原子抢占名字，抢不到就换 name(1)、name(2) …
-    4. 保存文件并处理可能的异常（写一半失败会删掉空壳）
+    流程：校验文件名 → 原子抢占一个不冲突的名字 → 写入内容；
+    写一半失败（磁盘满、连接断开）时会删掉空壳，避免列表里出现 0 字节文件。
 
     Args:
-        file (FileStorage): Flask 接收到的上传文件对象。
+        file: Flask 接收到的上传文件对象。
 
     Returns:
         SaveResult: 保存操作的结果对象。
-
-    Note:
-        使用 O_CREAT | O_EXCL 原子创建，并发同名上传也不会互相覆盖。
     """
     filename = file.filename
 
-    # 检查文件名是否有效
-    if not filename or filename.strip() == "":  # strip() 去除字符串两端的空白字符
+    if not filename or filename.strip() == "":
         return SaveResult(
             success=False, error="文件名无效。", filename=filename or ""
         )
@@ -184,36 +182,28 @@ def save_file(file: FileStorage) -> SaveResult:
 
 
 def download_file(filename: str) -> Response:
-    """提供指定文件的下载服务。
+    """以附件形式下载上传目录里的文件。
 
-    检查文件是否存在，如果不存在则返回 404 错误。
-    使用 Flask 的 send_from_directory 安全地发送文件。
+    用 send_from_directory 发送，文件名中的中文与特殊字符交由 Werkzeug 处理。
 
     Args:
-        filename (str): 要下载的文件名。
+        filename: 要下载的文件名。
 
     Returns:
-        Response: 包含文件内容的 Flask 响应对象。
+        Response: 带文件内容的下载响应。
 
     Raises:
-        HTTPException: 如果文件不存在，抛出 404 错误。
+        HTTPException: 名字非法返回 400，文件不存在返回 404。
     """
-    # 校验文件名并解析路径：非法名字直接返回 400，不进入文件查找
     try:
         file_path = resolve_upload_path(filename)
     except ValueError as e:
         abort(400, description=str(e))
 
-    # 检查文件是否存在
-    if not os.path.exists(file_path):  # os.path.exists(path) 检查指定路径是否存在
+    if not os.path.exists(file_path):
         abort(404, description=f"File {filename} Not Found.")
-        # abort(status_code, description): 抛出 HTTP 异常，返回指定状态码和描述信息
-        # abort 会中断当前请求处理流程，直接返回错误响应
 
-    # 发送文件
     return send_from_directory(os.path.abspath(Config.UPLOAD_FOLDER), filename)
-    # send_from_directory(directory, filename): 从指定目录发送文件
-    # os.path.abspath(path): 获取指定路径的绝对路径
 
 
 def preview_file(filename: str) -> Response:
@@ -263,6 +253,12 @@ def build_zip_archive(filenames: list[str]) -> ZipResult:
     先逐个校验路径与存在性，全部合法才创建归档；任何名字非法或缺失都
     整体失败，避免下载到一个少了文件的压缩包。归档优先留在内存，超过
     32 MB 自动滚到临时文件，不会把几个 GB 的上传目录一次性读进内存。
+
+    Args:
+        filenames: 要打包的文件名列表，重复项自动去重。
+
+    Returns:
+        ZipResult: 成功时带可读的归档对象与文件数。
     """
     names = list(dict.fromkeys(filenames))
     if not names:
@@ -296,32 +292,26 @@ def build_zip_archive(filenames: list[str]) -> ZipResult:
 def delete_file(filename: str) -> DeleteResult:
     """删除上传目录中的指定文件。
 
-    执行删除操作并处理可能的异常。
-    如果文件不存在，返回相应的错误信息。
+    名字先过 resolve_upload_path；非法名字直接返回失败，不触碰文件系统。
+    文件不存在按业务失败返回而不是抛异常，批量删除时其余文件才能继续处理。
 
     Args:
-        filename (str): 要删除的文件名。
+        filename: 要删除的文件名。
 
     Returns:
         DeleteResult: 删除操作的结果对象。
-
-    Note:
-        删除操作不可逆，请谨慎使用。
     """
-    # 校验文件名并解析路径，非法名字直接返回失败，不触碰文件系统
     try:
         file_path = resolve_upload_path(filename)
     except ValueError as e:
         return DeleteResult(success=False, filename=filename, error=str(e))
 
     try:
-        # 检查文件是否存在
         if os.path.exists(file_path):
-            os.remove(file_path)  # os.remove(path) 删除指定路径的文件
+            os.remove(file_path)
             return DeleteResult(success=True, filename=filename)
-        else:
-            # 文件名由上层拼进提示，这里只说原因，避免同一句话里出现两遍文件名
-            return DeleteResult(success=False, filename=filename, error="文件不存在。")
+        # 文件名由上层拼进提示，这里只说原因，避免同一句话里出现两遍文件名
+        return DeleteResult(success=False, filename=filename, error="文件不存在。")
     except Exception as e:
-        # 捕获并返回异常信息
+        # 权限不足、文件被占用等：把系统原因原样交给上层展示
         return DeleteResult(success=False, filename=filename, error=str(e))

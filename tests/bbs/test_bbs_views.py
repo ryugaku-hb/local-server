@@ -95,6 +95,7 @@ def test_delete_returns_fragment_for_inline_refresh(client, app):
 
 
 def test_delete_unknown_id_returns_json_for_inline_refresh(client):
+    """局部刷新下删不存在的帖子回 404 JSON，前端可就地提示。"""
     response = client.post(
         "/bbs/delete/" + "0" * 32, headers={"X-Requested-With": "fetch"}
     )

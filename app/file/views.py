@@ -1,16 +1,20 @@
-"""
-文件模块的蓝图与视图
+"""文件模块的蓝图与视图。
 
-三层职责在这里收敛为两层：
-- 本文件：HTTP 层，负责取参数、flash 反馈、返回响应；
-- handlers.py：页面组装与上传编排（需要在请求上下文里 flash）；
-- file_operations.py：纯文件系统操作，不依赖 Flask 之外的上下文。
+分工：
+- 本文件：HTTP 层，取参数、调业务、返回响应；
+- handlers.py：页面组装与上传/批量操作编排（需要请求上下文与 flash）；
+- file_operations.py：纯文件系统操作，不依赖 Flask 请求。
 
-Blueprint 定义与视图同处一文件，前缀和模板目录一眼可见：
+蓝图名 file，前缀 /file，模板放在本模块的 templates/；本模块没有静态资源。
 
-- 名称: file（url_for 写作 file.index / file.upload）
-- 前缀: /file
-- 模板: 本模块下的 templates/（本模块无静态资源，故不声明 static_folder）
+实际访问路径
+- /file/                    index()            文件列表
+- /file/upload              upload()           上传处理
+- /file/view/<filename>     view(filename)     页内预览
+- /file/download/<filename> download(filename) 下载
+- /file/delete/<filename>   delete(filename)   删除
+- /file/batch/delete        batch_delete()     批量删除
+- /file/batch/download      batch_download()   打包下载
 """
 
 from flask import Blueprint, flash, jsonify, redirect, request
@@ -26,15 +30,6 @@ file_bp = Blueprint(
     url_prefix="/file",
     template_folder="templates",
 )
-
-
-# 实际访问路径
-# /file/                    -> index()              -> 文件列表
-# /file/upload              -> upload()             -> 上传处理
-# /file/download/<filename> -> download(filename)   -> 下载
-# /file/delete/<filename>   -> delete(filename)     -> 删除
-# /file/batch/delete        -> batch_delete()       -> 批量删除
-# /file/batch/download      -> batch_download()     -> 打包下载
 
 
 @file_bp.route("/", methods=["GET"])

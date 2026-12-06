@@ -5,8 +5,8 @@
 - 列表借助 LIMIT/OFFSET 分页，帖子多了也不用全量加载；
 - 并发写由数据库串行化，不需要应用层再拿一把锁。
 
-旧数据兼容：若同目录下存在 posts.json 且库里还没有帖子，启动时自动导入，
-导入完成后把原文件改名为 posts.json.migrated-<时间戳>（保留，不删除）。
+旧数据兼容：若同目录下存在 posts.json 且库里还没有帖子，首次打开数据库时
+自动导入，导入完成后把原文件改名为 posts.json.migrated-<时间戳>（保留，不删除）。
 """
 
 import json
@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts (created_at DESC);
 """
 
+# INSERT OR IGNORE：id 已存在时静默跳过，旧 JSON 重复导入也不会写重
 INSERT_SQL = (
     "INSERT OR IGNORE INTO posts "
     "(id, title, content, ip, author, created_at, device) "
@@ -149,7 +150,15 @@ class PostRepository:
     # --- 对外操作 -----------------------------------------------------------
 
     def list_posts(self, limit: int | None = None, offset: int = 0) -> List[Post]:
-        """按时间倒序返回帖子，可限制条数与偏移。"""
+        """按发布时间倒序返回帖子，可限制条数与偏移。
+
+        同一秒内发的帖子 created_at 相同，再按 rowid 倒序兜底，
+        保证分页时顺序稳定、不会两页之间漏帖或重帖。
+
+        Args:
+            limit: 最多返回多少条；None 表示不限。
+            offset: 跳过多少条，配合 limit 实现分页。
+        """
         sql = "SELECT * FROM posts ORDER BY created_at DESC, rowid DESC"
         params: tuple = ()
         if limit is not None:
@@ -182,7 +191,11 @@ class PostRepository:
             return int(conn.execute("SELECT COUNT(*) FROM posts").fetchone()[0])
 
     def add_post(self, post: Post) -> Post:
-        """插入一条帖子（单行事务）。"""
+        """插入一条帖子（单行事务）。
+
+        id 冲突时 INSERT OR IGNORE 会静默跳过，返回值仍是传入的对象；
+        正常发帖路径里 id 由 uuid4 生成，不会撞。
+        """
         try:
             with self._connect() as conn:
                 conn.execute(
