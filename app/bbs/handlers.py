@@ -1,5 +1,4 @@
-"""
-BBS 处理函数：把 HTTP 输入交给业务层与持久化层
+"""BBS 处理函数：把 HTTP 输入交给业务层与持久化层。
 
 - index_page:          渲染帖子列表
 - new_post_handler:    校验 → 落库 → 重定向回列表（PRG）
@@ -132,6 +131,13 @@ def _post_failed(message: str, category: str) -> Union[str, BaseResponse]:
 
     局部刷新时不再 flash，否则错误会和页面上的红字提示重复，
     还会残留到下一次整页刷新里。
+
+    Args:
+        message: 给用户看的失败原因。
+        category: flash 类别；``danger`` 视为服务端错误，局部刷新回 500。
+
+    Returns:
+        Union[str, BaseResponse]: 重定向响应，或 ``{"error": ...}`` 的 JSON。
     """
     if _wants_fragment():
         status = 500 if category == "danger" else 400

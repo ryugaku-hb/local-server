@@ -155,7 +155,15 @@ def _scan_entries() -> list[FileEntry]:
 
 
 def _sort_entries(entries: list[FileEntry], sort: str) -> list[FileEntry]:
-    """按页面选择的排序方式排序；未知值回退到最新上传。"""
+    """按页面选择的排序方式排序；未知值回退到最新上传。
+
+    Args:
+        entries: 待排序的文件元数据。
+        sort: 排序键，取值见 ``FILE_SORT_LABELS``。
+
+    Returns:
+        list[FileEntry]: 排好序的新列表，不修改入参。
+    """
     if sort == "oldest":
         return sorted(entries, key=lambda item: (item.mtime_ns, item.name.casefold()))
     if sort == "name":
@@ -178,6 +186,16 @@ def query_files(
 
     搜索只匹配文件名，大小写不敏感；类型筛选按 FILE_TYPE_GROUPS 的粗分类。
     页码越界会自动夹到合法范围，和 BBS 的分页保持一致。
+
+    Args:
+        query: 文件名关键词；空串表示不搜索。
+        file_type: 筛选大类，取值见 ``FILE_TYPE_LABELS``，非法值按 ``all`` 处理。
+        sort: 排序键，取值见 ``FILE_SORT_LABELS``，非法值按 ``newest`` 处理。
+        page: 页码，从 1 开始；越界会被夹到合法范围。
+        per_page: 每页条数，默认 ``FILE_PAGE_SIZE``。
+
+    Returns:
+        FileListing: 当前页的文件名、总数、页码与本次查询条件。
     """
     query_text = (query or "").strip()
     needle = query_text.casefold()
@@ -215,14 +233,14 @@ def query_files(
 
 
 def resolve_upload_path(filename: str) -> str:
-    """校验文件名并返回上传目录内的绝对路径。
+    r"""校验文件名并返回上传目录内的绝对路径。
 
     所有涉及上传目录的路径拼接都必须经过这里，避免路径穿越：
     用户提交的文件名可能带 ``..``、斜杠或反斜杠，直接交给
     ``os.path.join`` 会跳出上传目录，导致读取或删除任意文件。
 
     校验分两层：
-    1. 字面量检查：拒绝空名、绝对路径，以及包含 ``..``、``/``、``\\`` 的名字；
+    1. 字面量检查：拒绝空名、绝对路径，以及包含 ``..``、``/``、``\`` 的名字；
     2. 结果校验：拼接并规范化后，确认父目录仍然是上传目录本身
        （防止通过符号链接或平台差异绕过第一层）。
 

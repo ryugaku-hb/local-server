@@ -101,6 +101,16 @@ def file_list_fragment(
     """只渲染文件区（搜索栏 + 数量 + 表格 / 空态 + 分页）。
 
     删除、上传后由前端就地替换这一块，页面滚动位置与筛选状态都不受影响。
+
+    Args:
+        query: 文件名关键词。
+        file_type: 筛选大类。
+        sort: 排序键。
+        page: 页码，从 1 开始。
+        next_url: 写进删除/翻页链接的回跳地址；为空时用文件页首页。
+
+    Returns:
+        str: 渲染后的文件区 HTML 片段。
     """
     ensure_upload_folder_exists()
     listing = query_files(query=query, file_type=file_type, sort=sort, page=page)
@@ -115,7 +125,15 @@ def file_list_fragment(
 
 
 def _upload_failed(message: str, category: str = "warning") -> BaseResponse:
-    """上传失败的统一出口：局部刷新回 JSON，普通提交走 flash + 重定向。"""
+    """上传失败的统一出口：局部刷新回 JSON，普通提交走 flash + 重定向。
+
+    Args:
+        message: 给用户看的失败原因。
+        category: flash 类别，默认 ``warning``。
+
+    Returns:
+        BaseResponse: 局部刷新用的 JSON（400），或 flash 后的重定向响应。
+    """
     if request.headers.get(FRAGMENT_HEADER) == "fetch":
         return jsonify({"error": message, "message": message, "category": category}), 400
     flash(message=message, category=category)
@@ -246,7 +264,15 @@ def _summarize_upload(
 
 
 def _batch_delete_message(succeeded: list[str], failed: list[str]) -> tuple[str, str]:
-    """把批量删除结果压成一条提示。"""
+    """把批量删除结果压成一条提示。
+
+    Args:
+        succeeded: 删除成功的文件名。
+        failed: 删除失败的文件名。
+
+    Returns:
+        tuple[str, str]: (提示文案, flash 类别)。
+    """
     if not failed:
         return f"已删除 {len(succeeded)} 个文件。", "success"
     if not succeeded:
