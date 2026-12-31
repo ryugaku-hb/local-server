@@ -16,7 +16,14 @@ from werkzeug.datastructures import FileStorage
 
 from app.config import Config
 
-from .utils import preview_mimetype, preview_kind, resolve_upload_path
+from .utils import (allowed_file, preview_mimetype, preview_kind,
+                    resolve_upload_path)
+
+# 单次打包允许的最大文件数：再多就该分批下载，避免长时间占住请求线程
+MAX_ARCHIVE_FILES = 200
+
+# 文本类文件内联预览的体积上限：再大就该下载后看，避免整段读进内存
+MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024
 
 # ==============================================================================
 # 数据类定义
@@ -71,6 +78,23 @@ class DeleteResult:
 
     success: bool
     filename: str
+    error: Optional[str] = None
+
+
+@dataclass
+class RenameResult:
+    """文件重命名结果。
+
+    Attributes:
+        success: 是否成功改名。
+        old_name: 原文件名。
+        new_name: 新文件名；失败时是用户提交的名字（可能为空）。
+        error: 失败原因；成功时为 None。
+    """
+
+    success: bool
+    old_name: str
+    new_name: str = ""
     error: Optional[str] = None
 
 
@@ -209,8 +233,9 @@ def download_file(filename: str) -> Response:
 def preview_file(filename: str) -> Response:
     """在浏览器内联打开可预览的文件，而不是下载。
 
-    只允许图片、PDF 与 mp4/mov：这些格式交给浏览器自带查看器渲染，
-    不会执行文件里的脚本。其它类型一律 415，避免把任意内容塞进页面。
+    只允许图片、PDF、mp4/mov 与纯文本（txt/md）：前几类交给浏览器自带
+    查看器渲染，文本按 text/plain 原样输出，都不会执行文件里的脚本。
+    其它类型一律 415，避免把任意内容塞进页面。
 
     Args:
         filename: 上传目录内的文件名。
@@ -219,7 +244,7 @@ def preview_file(filename: str) -> Response:
         Response: 内联响应；视频支持 Range，可拖动进度条。
 
     Raises:
-        HTTPException: 文件不存在返回 404，类型不支持返回 415，名字非法返回 400。
+        HTTPException: 文件不存在返回 404，类型不支持或文本过大返回 415，名字非法返回 400。
     """
     try:
         file_path = resolve_upload_path(filename)
@@ -233,6 +258,10 @@ def preview_file(filename: str) -> Response:
     kind = preview_kind(filename)
     if not mimetype or not kind:
         abort(415, description="该文件类型不支持在线预览，请下载后查看。")
+
+    # 文本预览是把整个文件读进内存再交给浏览器，太大就退回下载
+    if kind == "text" and os.path.getsize(file_path) > MAX_TEXT_PREVIEW_BYTES:
+        abort(415, description="文本超过 2 MB，请下载后查看。")
 
     response = send_file(
         file_path,
@@ -263,6 +292,13 @@ def build_zip_archive(filenames: list[str]) -> ZipResult:
     names = list(dict.fromkeys(filenames))
     if not names:
         return ZipResult(success=False, error="没有选中文件。")
+
+    # 一次打包太多文件会长时间占住一个请求线程，超过上限请分几批下载
+    if len(names) > MAX_ARCHIVE_FILES:
+        return ZipResult(
+            success=False,
+            error=f"一次最多打包 {MAX_ARCHIVE_FILES} 个文件，请分批下载。",
+        )
 
     valid: list[tuple[str, str]] = []
     for filename in names:
@@ -315,3 +351,43 @@ def delete_file(filename: str) -> DeleteResult:
     except Exception as e:
         # 权限不足、文件被占用等：把系统原因原样交给上层展示
         return DeleteResult(success=False, filename=filename, error=str(e))
+
+
+def rename_file(filename: str, new_name: str) -> RenameResult:
+    """把上传目录里的文件改成新名字。
+
+    改名不会覆盖已有文件：目标名已存在、扩展名不在白名单、名字非法都按
+    业务失败返回，原文件保持不动。用 ``os.rename`` 而不是「复制 + 删除」，
+    同一分区内是原子操作。
+
+    Args:
+        filename: 原文件名。
+        new_name: 新文件名（调用方已 strip）。
+
+    Returns:
+        RenameResult: 改名结果；失败时 ``error`` 是给用户看的原因。
+    """
+    try:
+        source = resolve_upload_path(filename)
+        target = resolve_upload_path(new_name)
+    except ValueError as e:
+        return RenameResult(False, filename, new_name, str(e))
+
+    if not os.path.isfile(source):
+        return RenameResult(False, filename, new_name, "文件不存在。")
+    if os.path.basename(target) == os.path.basename(source):
+        return RenameResult(False, filename, new_name, "新文件名与原文件名相同。")
+    # 改名后仍要能从列表里预览、下载，所以扩展名同样受白名单约束
+    if not allowed_file(new_name):
+        return RenameResult(
+            False, filename, new_name, "新文件名的扩展名不在允许的类型里。"
+        )
+    if os.path.exists(target):
+        return RenameResult(False, filename, new_name, "同名文件已存在，请换一个名字。")
+
+    try:
+        os.rename(source, target)
+    except OSError as e:
+        return RenameResult(False, filename, new_name, str(e))
+
+    return RenameResult(True, filename, new_name)

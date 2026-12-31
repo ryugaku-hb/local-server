@@ -20,7 +20,7 @@
   const downloadLink = document.getElementById("preview-download");
   const newTabLink = document.getElementById("preview-newtab");
 
-  const KIND_LABELS = { image: "图片", video: "视频", pdf: "PDF" };
+  const KIND_LABELS = { image: "图片", video: "视频", pdf: "PDF", text: "文本" };
   // 高宽比超过这个值的图片按「长图」处理：铺满可读宽度并允许纵向滚动
   const LONG_IMAGE_RATIO = 1.8;
   let items = [];
@@ -140,8 +140,12 @@
     }
 
     const frame = document.createElement("iframe");
-    frame.className = "preview-media-el preview-pdf";
-    frame.title = item.previewName || "PDF 预览";
+    // 文本用白底 iframe：浏览器会按纯文本渲染，不再执行任何标记
+    const textMode = item.previewKind === "text";
+    frame.className = textMode
+      ? "preview-media-el preview-text"
+      : "preview-media-el preview-pdf";
+    frame.title = item.previewName || (textMode ? "文本预览" : "PDF 预览");
     frame.src = item.previewUrl;
     frame.addEventListener("load", () => finishLoading(frame, spinner), {
       once: true,

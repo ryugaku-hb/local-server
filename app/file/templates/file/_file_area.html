@@ -97,6 +97,7 @@
         <h2>可供下载的文件</h2>
         <span class="muted">
             {% if listing.query or listing.file_type != 'all' %}找到 {{ listing.total }} 个{% else %}共 {{ listing.total }} 个{% endif %}
+            {% if listing.total %} · 占用 {{ listing.total_size_label }}{% endif %}
             {% if listing.total > 1 and listing.sort == 'newest' %} · 最新上传在前{% endif %}
             {% if listing.pages > 1 %} · 第 {{ listing.page }} / {{ listing.pages }} 页{% endif %}
         </span>
@@ -218,6 +219,18 @@
                 </td>
                 <td>{{ get_file_size(filename) }}</td>
                 <td>
+                    {# 重命名与删除并排：重命名是次要操作，同样只在桌面端 hover 显现 #}
+                    <div class="file-row-actions">
+                    <button type="button" class="compact rename-icon"
+                        data-rename-name="{{ filename }}"
+                        data-rename-url="{{ url_for('file.rename', filename=filename) }}"
+                        aria-label="重命名文件 {{ filename }}" title="重命名">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4.6 19.4h3.1l9.4-9.4-3.1-3.1-9.4 9.4z" />
+                            <path d="m14 6.9 3.1 3.1 2-2a1.5 1.5 0 0 0 0-2.1l-1-1a1.5 1.5 0 0 0-2.1 0z" />
+                        </svg>
+                    </button>
                     <form method="post" action="{{ url_for('file.delete', filename=filename) }}"
                         class="file-delete-form">
                         <input type="hidden" name="next" value="{{ next_url }}">
@@ -233,6 +246,7 @@
                             </svg>
                         </button>
                     </form>
+                    </div>
                 </td>
             </tr>
             {% endfor %}

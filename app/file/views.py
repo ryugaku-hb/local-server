@@ -13,6 +13,7 @@
 - /file/view/<filename>     view(filename)     页内预览
 - /file/download/<filename> download(filename) 下载
 - /file/delete/<filename>   delete(filename)   删除
+- /file/rename/<filename>   rename(filename)   重命名
 - /file/batch/delete        batch_delete()     批量删除
 - /file/batch/download      batch_download()   打包下载
 """
@@ -22,7 +23,8 @@ from flask import Blueprint, flash, jsonify, redirect, request
 from .file_operations import delete_file, download_file, preview_file
 from .handlers import (FRAGMENT_HEADER, batch_delete_handler,
                        batch_download_handler, file_list_fragment, index_page,
-                       listing_args_from_url, safe_return_url, upload_handler)
+                       listing_args_from_url, rename_handler, safe_return_url,
+                       upload_handler)
 
 file_bp = Blueprint(
     "file",
@@ -84,6 +86,16 @@ def delete(filename: str):
         return jsonify({"error": message}), 409
     flash(message=message, category="danger")
     return redirect(target_url)
+
+
+@file_bp.route("/rename/<filename>", methods=["POST"])
+def rename(filename: str):
+    """重命名文件；POST 提交，避免预览脚本或爬虫改掉文件名。
+
+    新名字来自表单字段 new_name，扩展名仍需在白名单里，
+    重名与非法名字都不会覆盖原文件。
+    """
+    return rename_handler(filename)
 
 
 @file_bp.route("/batch/delete", methods=["POST"])

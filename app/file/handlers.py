@@ -15,7 +15,8 @@ from flask import (flash, jsonify, redirect, render_template, request,
                    send_file, url_for)
 from werkzeug.wrappers import Response as BaseResponse
 
-from .file_operations import build_zip_archive, delete_file, save_file
+from .file_operations import (build_zip_archive, delete_file, rename_file,
+                              save_file)
 from .utils import (allowed_file, ensure_upload_folder_exists, get_file_size,
                     preview_kind, query_files)
 
@@ -281,6 +282,33 @@ def _batch_delete_message(succeeded: list[str], failed: list[str]) -> tuple[str,
         f"已删除 {len(succeeded)} 个，{len(failed)} 个失败：{_join_names(failed)}",
         "warning",
     )
+
+
+def rename_handler(filename: str) -> BaseResponse:
+    """把文件改成表单里提交的新名字，然后回到当前页。
+
+    改名是不可撤销的操作，但也不做局部刷新：重命名后文件名变了，
+    整页刷新一次更不容易让人对着旧名字操作。
+
+    Args:
+        filename: 原文件名。
+
+    Returns:
+        BaseResponse: 带 flash 反馈的重定向响应。
+    """
+    new_name = request.form.get("new_name", "").strip()
+    target_url = safe_return_url()
+
+    if not new_name:
+        flash("新文件名不能为空。", "warning")
+        return redirect(target_url)
+
+    result = rename_file(filename, new_name)
+    if result.success:
+        flash(f"已把 {result.old_name} 重命名为 {result.new_name}。", "success")
+    else:
+        flash(f"重命名 {filename} 失败：{result.error}", "danger")
+    return redirect(target_url)
 
 
 def batch_delete_handler() -> BaseResponse:

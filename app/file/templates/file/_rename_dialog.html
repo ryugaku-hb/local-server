@@ -1,0 +1,16 @@
+{# 重命名浮层：原生 dialog 模态，表单 action 由 file-rename.js 按行填好。
+   没有 JS 时按钮不起作用，列表里的下载/删除不受影响。 #}
+<dialog class="rename-dialog" id="file-rename" aria-labelledby="file-rename-title">
+    <form method="post" class="rename-form" id="file-rename-form">
+        <h2 class="rename-title" id="file-rename-title">重命名文件</h2>
+        <p class="rename-hint">扩展名要在允许的类型里，否则改完就不能预览和下载。</p>
+        <label for="file-rename-input">新文件名</label>
+        <input type="text" id="file-rename-input" name="new_name" required
+            autocomplete="off" spellcheck="false">
+        <input type="hidden" name="next" id="file-rename-next" value="">
+        <div class="rename-actions">
+            <button type="button" class="secondary" id="file-rename-cancel">取消</button>
+            <button type="submit">保存</button>
+        </div>
+    </form>
+</dialog>

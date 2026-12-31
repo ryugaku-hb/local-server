@@ -215,9 +215,9 @@ def test_preview_supports_pdf_and_video_range(client, app):
 
 def test_preview_rejects_unsupported_type(client, app):
     """白名单外的类型不内联渲染，返回 415，避免把任意内容塞进页面。"""
-    (Path(app.config["UPLOAD_FOLDER"]) / "note.txt").write_text("x", encoding="utf-8")
+    (Path(app.config["UPLOAD_FOLDER"]) / "archive.zip").write_bytes(b"PK\x03\x04")
 
-    assert client.get("/file/view/note.txt").status_code == 415
+    assert client.get("/file/view/archive.zip").status_code == 415
 
 
 def test_preview_missing_file_returns_404(client):
@@ -226,10 +226,11 @@ def test_preview_missing_file_returns_404(client):
 
 
 def test_file_list_marks_previewable_rows(client, app):
-    """可预览文件把原图标做成按钮，文本仍是普通图标；两者都保留下载链接。"""
+    """可预览文件把原图标做成按钮；压缩包等不可预览的类型仍是普通图标。"""
     upload_root = Path(app.config["UPLOAD_FOLDER"])
     (upload_root / "photo.png").write_bytes(b"fake-png")
     (upload_root / "note.txt").write_text("x", encoding="utf-8")
+    (upload_root / "bundle.zip").write_bytes(b"PK\x03\x04")
 
     html = client.get("/file/").get_data(as_text=True)
 
@@ -237,7 +238,10 @@ def test_file_list_marks_previewable_rows(client, app):
     assert 'data-preview-name="photo.png"' in html
     assert 'aria-label="预览 photo.png"' in html
     assert 'data-preview-kind="image"' in html
-    assert 'data-preview-name="note.txt"' not in html
+    # 文本现在也能内联预览，但走的是纯文本通道
+    assert 'data-preview-name="note.txt"' in html
+    assert 'data-preview-kind="text"' in html
+    assert 'data-preview-name="bundle.zip"' not in html
     assert '/file/download/photo.png' in html
 
 
