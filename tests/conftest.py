@@ -27,6 +27,9 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(Config, "UPLOAD_FOLDER", str(upload_path))
     monkeypatch.setattr(Config, "BBS_DB_FILE", str(data_file))
     monkeypatch.setattr(Config, "LOG_FILE", str(tmp_path / "app.log"))
+    # 安全相关的配置也清掉，避免开发机上的环境变量影响用例结果
+    monkeypatch.setattr(Config, "AUTH", "")
+    monkeypatch.setattr(Config, "TRUSTED_HOSTS", "")
 
     from app import create_app
 

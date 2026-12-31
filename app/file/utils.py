@@ -9,6 +9,7 @@ import os
 from dataclasses import dataclass
 
 from app.config import Config
+from app.utils import human_size
 
 
 def allowed_file(filename: str) -> bool:
@@ -77,12 +78,32 @@ class FileEntry:
     mtime_ns: int
 
 
+# 目录扫描缓存：键是上传目录，值是 (目录 mtime_ns, 条目列表)。
+# 目录 mtime 一变（上传/删除/改名）缓存即失效，无需手工清理。
+_SCAN_CACHE: dict[str, tuple[int, list[FileEntry]]] = {}
+
+
 @dataclass(frozen=True)
 class FileListing:
-    """一次文件列表查询的结果，模板与分页都从这里取。"""
+    """一次文件列表查询的结果，模板与分页都从这里取。
+
+    Attributes:
+        files: 当前页的文件名。
+        total: 当前筛选条件下的文件总数。
+        total_bytes: 当前筛选条件下所有文件的总字节数。
+        total_size_label: ``total_bytes`` 的可读文案，如 "12.5 MB"。
+        page: 当前页码。
+        pages: 总页数。
+        query: 本次搜索关键词。
+        file_type: 本次筛选大类。
+        sort: 本次排序方式。
+        per_page: 每页条数。
+    """
 
     files: list[str]
     total: int
+    total_bytes: int
+    total_size_label: str
     page: int
     pages: int
     query: str
@@ -93,6 +114,7 @@ class FileListing:
 
 # 可在页面内直接预览的扩展名 → (预览类型, MIME)
 # 只列浏览器能安全内联渲染的格式：SVG/HTML 这类可执行脚本的内容不放进来。
+# txt / md 一律按 text/plain 输出（nosniff），浏览器只会当纯文本显示。
 PREVIEW_TYPES: dict[str, tuple[str, str]] = {
     "png": ("image", "image/png"),
     "jpg": ("image", "image/jpeg"),
@@ -101,6 +123,8 @@ PREVIEW_TYPES: dict[str, tuple[str, str]] = {
     "pdf": ("pdf", "application/pdf"),
     "mp4": ("video", "video/mp4"),
     "mov": ("video", "video/quicktime"),
+    "txt": ("text", "text/plain; charset=utf-8"),
+    "md": ("text", "text/plain; charset=utf-8"),
 }
 
 
@@ -135,23 +159,49 @@ def _scan_entries() -> list[FileEntry]:
 
     隐藏文件（.DS_Store 之类）与子目录都不进列表：前者不是用户内容，
     后者点进去只会 404。扫描过程中被删掉的文件直接跳过，不让整页报错。
+
+    结果按「目录 mtime」缓存在模块级字典里：上传、删除、改名都会改动目录
+    mtime，所以缓存自然失效，不需要各处手工清理。用 scandir 一次拿到类型与
+    大小，比 listdir + stat 少一半系统调用。
+
+    Returns:
+        list[FileEntry]: 上传目录下所有可用文件的元数据。
     """
     upload_root = Config.UPLOAD_FOLDER
+    try:
+        root_mtime = os.stat(upload_root).st_mtime_ns
+    except OSError:
+        root_mtime = -1
+
+    cached = _SCAN_CACHE.get(upload_root)
+    if cached is not None and cached[0] == root_mtime:
+        return list(cached[1])
+
     entries: list[FileEntry] = []
-    for name in os.listdir(upload_root):
-        if name.startswith("."):
-            continue
-        path = os.path.join(upload_root, name)
-        if not os.path.isfile(path):
-            continue
-        try:
-            stat = os.stat(path)
-        except OSError:
-            continue
-        entries.append(
-            FileEntry(name=name, size=stat.st_size, mtime_ns=stat.st_mtime_ns)
-        )
-    return entries
+    try:
+        with os.scandir(upload_root) as items:
+            for item in items:
+                if item.name.startswith("."):
+                    continue
+                try:
+                    if not item.is_file():
+                        continue
+                    info = item.stat()
+                except OSError:
+                    continue
+                entries.append(
+                    FileEntry(
+                        name=item.name,
+                        size=info.st_size,
+                        mtime_ns=info.st_mtime_ns,
+                    )
+                )
+    except OSError:
+        # 目录暂时不可读时按空列表处理，页面给出「还没有文件」而不是 500
+        entries = []
+
+    _SCAN_CACHE[upload_root] = (root_mtime, entries)
+    return list(entries)
 
 
 def _sort_entries(entries: list[FileEntry], sort: str) -> list[FileEntry]:
@@ -195,7 +245,7 @@ def query_files(
         per_page: 每页条数，默认 ``FILE_PAGE_SIZE``。
 
     Returns:
-        FileListing: 当前页的文件名、总数、页码与本次查询条件。
+        FileListing: 当前页的文件名、总数、总占用、页码与本次查询条件。
     """
     query_text = (query or "").strip()
     needle = query_text.casefold()
@@ -211,6 +261,7 @@ def query_files(
 
     entries = _sort_entries(entries, normalized_sort)
     total = len(entries)
+    total_bytes = sum(entry.size for entry in entries)
     pages = max(1, math.ceil(total / normalized_per_page))
     try:
         current_page = max(1, int(page))
@@ -223,6 +274,8 @@ def query_files(
     return FileListing(
         files=[entry.name for entry in current],
         total=total,
+        total_bytes=total_bytes,
+        total_size_label=human_size(total_bytes),
         page=current_page,
         pages=pages,
         query=query_text,
@@ -239,10 +292,12 @@ def resolve_upload_path(filename: str) -> str:
     用户提交的文件名可能带 ``..``、斜杠或反斜杠，直接交给
     ``os.path.join`` 会跳出上传目录，导致读取或删除任意文件。
 
-    校验分两层：
+    校验分三层：
     1. 字面量检查：拒绝空名、绝对路径，以及包含 ``..``、``/``、``\`` 的名字；
     2. 结果校验：拼接并规范化后，确认父目录仍然是上传目录本身
-       （防止通过符号链接或平台差异绕过第一层）。
+       （防止通过平台差异绕过第一层）；
+    3. 软链校验：用 ``realpath`` 解析后再比一次，防止上传目录里被放了
+       指向目录外的符号链接（同步盘、手工 ``ln -s`` 都可能造成）。
 
     Args:
         filename: 待校验的文件名，例如 "data.pdf"。
@@ -263,8 +318,9 @@ def resolve_upload_path(filename: str) -> str:
     if os.path.isabs(filename) or ".." in filename or "/" in filename or "\\" in filename:
         raise ValueError("文件名包含非法字符。")
 
-    upload_root = os.path.abspath(Config.UPLOAD_FOLDER)
-    target = os.path.abspath(os.path.join(upload_root, filename))
+    # realpath 会解析软链：root 自己也解析一次，避免根目录本身是软链时误判
+    upload_root = os.path.realpath(Config.UPLOAD_FOLDER)
+    target = os.path.realpath(os.path.join(upload_root, filename))
 
     # 规范化之后父目录必须仍是上传目录，否则说明已经跑出去了
     if os.path.dirname(target) != upload_root:

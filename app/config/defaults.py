@@ -40,6 +40,14 @@ DEBUG: bool = os.getenv("FLASK_DEBUG", "False").lower() == "true"
 # 并保持 FLASK_DEBUG=false，否则调试器会暴露给局域网内所有人。
 HOST: str = os.getenv("FLASK_HOST", "127.0.0.1")
 
+# 可选 HTTP Basic 认证，格式 "用户名:密码"；留空表示不认证
+# 局域网共享建议设置，否则同一网络内任何人都能增删文件
+AUTH: str = os.getenv("FLASK_AUTH", "").strip()
+
+# 可信 Host 白名单（逗号分隔），用于挡 DNS rebinding
+# 留空时自动推导：回环主机名 + 当前监听地址（0.0.0.0 时取默认路由的局域网 IP）
+TRUSTED_HOSTS: str = os.getenv("FLASK_TRUSTED_HOSTS", "").strip()
+
 # fmt: off
 # 允许上传的文件扩展名 (白名单)
 # 仅允许这些扩展名的文件上传，提高安全性

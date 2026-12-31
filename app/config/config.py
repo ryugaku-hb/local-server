@@ -5,6 +5,7 @@ from typing import Set
 
 from .defaults import (
     ALLOWED_EXTENSIONS,
+    AUTH,
     BBS_DB_FILE,
     DEBUG,
     HOST,
@@ -14,6 +15,7 @@ from .defaults import (
     MIN_PORT,
     PORT,
     SECRET_KEY,
+    TRUSTED_HOSTS,
     UPLOAD_FOLDER,
 )
 
@@ -33,6 +35,8 @@ class Config:
     - UPLOAD_FOLDER: 文件上传目录路径
     - BBS_DB_FILE: BBS 帖子数据库路径
     - LOG_FILE: 日志文件路径
+    - AUTH: 可选 HTTP Basic 认证，格式「用户名:密码」，空串表示不认证
+    - TRUSTED_HOSTS: 可信 Host 白名单（逗号分隔），空串时自动推导
     """
 
     PORT: int = PORT
@@ -44,6 +48,8 @@ class Config:
     UPLOAD_FOLDER: str = UPLOAD_FOLDER
     BBS_DB_FILE: str = BBS_DB_FILE
     LOG_FILE: str = LOG_FILE
+    AUTH: str = AUTH
+    TRUSTED_HOSTS: str = TRUSTED_HOSTS
 
     @classmethod
     def validate(cls) -> None:
@@ -77,6 +83,12 @@ class Config:
 
         if not cls.ALLOWED_EXTENSIONS:
             raise ValueError("ALLOWED_EXTENSIONS 不能为空。")
+
+        # 认证串必须是「用户名:密码」，否则永远登录不进去
+        if cls.AUTH and ":" not in cls.AUTH:
+            raise ValueError(
+                "FLASK_AUTH 必须是「用户名:密码」格式，例如 admin:123456。"
+            )
 
         # 上传目录、数据库目录、日志目录都在启动前建好，运行期直接写入
         os.makedirs(cls.UPLOAD_FOLDER, exist_ok=True)

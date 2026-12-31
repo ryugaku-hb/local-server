@@ -8,7 +8,9 @@ import logging
 import os
 from logging.handlers import RotatingFileHandler
 
-from flask import Flask, redirect, render_template, request, url_for
+from flask import Flask, Response, redirect, render_template, request, url_for
+from flask.globals import request_ctx
+from werkzeug.exceptions import HTTPException
 
 from .bbs import bbs_bp
 from .bbs.repository import PostRepository
@@ -16,6 +18,7 @@ from .config import Config
 from .file import file_bp
 from .lan import lan_base_url
 from .qr import qr_bp
+from .security import init_security
 from .utils import human_size
 
 logger = logging.getLogger(__name__)
@@ -23,6 +26,16 @@ logger = logging.getLogger(__name__)
 # 日志文件滚动上限：单文件 1 MB，保留 3 份历史
 LOG_MAX_BYTES = 1_000_000
 LOG_BACKUP_COUNT = 3
+
+# 其它 HTTP 错误的中文标题与说明；未列出的状态码回落到 Werkzeug 的 description
+HTTP_ERROR_TEXT: dict[int, tuple[str, str]] = {
+    400: ("请求有误", "提交的内容不合法，可能是文件名或参数带了非法字符。"),
+    401: ("需要登录", "服务启用了 Basic 认证，请输入启动时配置的用户名与密码。"),
+    403: ("来源不可信", "这次请求不是从本站页面发起的，已拒绝执行。"),
+    405: ("请求方式不对", "这个地址不接受当前的请求方式，请从页面上的按钮操作。"),
+    409: ("状态冲突", "文件或数据刚被改动过，请刷新页面后重试。"),
+    415: ("不支持的类型", "该文件类型不支持在线预览，请下载后查看。"),
+}
 
 
 def configure_logging(config: type[Config]) -> None:
@@ -85,6 +98,9 @@ def create_app(config: type[Config]) -> Flask:
     # 从配置类加载配置项到应用配置中
     app.config.from_object(config)
 
+    # 可信 Host、Basic 认证与 CSRF 来源校验：必须在任何业务请求之前生效
+    init_security(app)
+
     # 帖子仓库挂在应用扩展上，由工厂统一构造：
     # 避免模块级单例在 import 时就读盘，也便于测试替换数据文件路径。
     app.extensions["post_repo"] = PostRepository(app.config["BBS_DB_FILE"])
@@ -118,6 +134,25 @@ def create_app(config: type[Config]) -> Flask:
     def home():
         """根路径统一跳到文件模块，避免访问 / 看到空白页。"""
         return redirect(url_for("file.index"))
+
+    # 404 / 413 / 500 各有更具体的 handler，这里兜住其余状态码（400 文件名非法、
+    # 405 方法不对、415 不可预览等），避免落回 Werkzeug 的英文默认页
+    @app.errorhandler(HTTPException)
+    def handle_http_error(error: HTTPException):
+        """把未被具体 handler 接管的 HTTP 错误渲染成统一错误页。"""
+        code = error.code or 500
+        title, detail = HTTP_ERROR_TEXT.get(
+            code, ("请求无法完成", error.description or "服务器拒绝了这次请求。")
+        )
+        # Host 头被 TRUSTED_HOSTS 拒掉时 URL 适配器还没建起来，模板里的 url_for
+        # 不可用，这种情况退回纯文本，否则错误页自己会再抛一次异常
+        if getattr(request_ctx, "url_adapter", None) is None:
+            return Response(
+                f"{code} {title}\n{detail}",
+                status=code,
+                content_type="text/plain; charset=utf-8",
+            )
+        return render_template("error.html", code=code, title=title, detail=detail), code
 
     # 错误页统一渲染 error.html：给出真实状态码，而不是掩盖成跳转，
     # 否则写错的地址会被当成"提交成功"的 302。

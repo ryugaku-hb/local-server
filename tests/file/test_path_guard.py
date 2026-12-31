@@ -10,7 +10,7 @@ from app.file.utils import allowed_file, is_file_exists, resolve_upload_path
 
 def test_resolves_inside_upload_dir(upload_dir):
     """合法文件名解析后应落在上传目录内。"""
-    expected = os.path.join(os.path.abspath(Config.UPLOAD_FOLDER), "report.pdf")
+    expected = os.path.join(os.path.realpath(Config.UPLOAD_FOLDER), "report.pdf")
     assert resolve_upload_path("report.pdf") == expected
 
 
@@ -36,6 +36,19 @@ def test_rejects_invalid_names(upload_dir, name):
 def test_is_file_exists_returns_false_for_invalid_names(upload_dir, name):
     """存在性检查遇到非法名直接返回 False，不泄露目录外的信息。"""
     assert is_file_exists(name) is False
+
+
+def test_rejects_symlink_pointing_outside(upload_dir, tmp_path):
+    """上传目录里的软链指向目录外时，解析结果必须被拒绝。"""
+    outside = tmp_path / "outside.txt"
+    outside.write_text("secret", encoding="utf-8")
+    try:
+        (upload_dir / "link.txt").symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("当前环境不支持创建符号链接")
+
+    with pytest.raises(ValueError):
+        resolve_upload_path("link.txt")
 
 
 @pytest.mark.parametrize(
