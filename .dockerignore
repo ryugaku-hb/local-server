@@ -1,0 +1,31 @@
+# 构建上下文只保留运行必需的东西：镜像里不需要版本库、虚拟环境、测试与运行时数据。
+.git
+.gitignore
+.github
+.vscode
+
+# 本地虚拟环境与各类缓存
+venv
+.venv
+env
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.pre-commit-config.yaml
+
+# 运行时数据不入镜像（用 -v 挂载到宿主机持久化）
+data
+
+# 测试与覆盖率产物
+tests
+.coverage
+.coverage.*
+htmlcov
+coverage.xml
+
+# 文档与编辑器杂项
+*.md
+LICENSE
+.DS_Store

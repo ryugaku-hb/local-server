@@ -1,0 +1,23 @@
+# 提交前自动跑的本地检查：ruff 修风格 + 清掉行尾空格、文件末尾空行等基础卫生问题。
+# 安装：pip install pre-commit && pre-commit install（只装钩子，ruff 版本由下面固定）
+# 全量自检：pre-commit run --all-files
+#
+# 没有启用 ruff-format：仓库现有代码还没按它的口径重排过（ruff format --check
+# 会改写十来个文件），全量格式化留作单独一次改动，免得和功能改动混在一起。
+# 想启用时把下面 ruff-format 那段取消注释，并先跑一遍 `ruff format .`。
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      # 与 CI 同一套规则（pyproject.toml 里的 [tool.ruff]），顺手自动修可修的
+      - id: ruff
+        args: [--fix]
+      # - id: ruff-format

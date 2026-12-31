@@ -1,0 +1,26 @@
+# 依赖自动升级：每周一检查 Python 依赖与 GitHub Actions 的新版本并开 PR。
+# 版本仍以 requirements*.txt / workflow 里的实际写法为准，PR 只是提议，合并前照常跑 CI。
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # 运行依赖与开发依赖的升级各合成一个 PR，避免一次刷出十几条
+      python-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      github-actions:
+        patterns: ["*"]

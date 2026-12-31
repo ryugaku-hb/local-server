@@ -21,3 +21,40 @@ testpaths = ["tests"]
 addopts = "-q"
 # 让裸 `pytest` 也能导入仓库根目录的 app 包（CI 里不装成包）
 pythonpath = ["."]
+
+[tool.coverage.run]
+# 覆盖率只统计数据入口下的应用代码；data/ 里可能有用户上传的 .py，同样排除
+source = ["app"]
+omit = ["tests/*", "data/*"]
+
+[tool.coverage.report]
+# 报出没被覆盖到的行号，与 CI 里的 --cov-report=term-missing 口径一致
+show_missing = true
+
+[tool.mypy]
+# 与 ruff 的 target-version 对齐：CI 矩阵最低跑到 3.10
+python_version = "3.10"
+files = ["app"]
+# 温和起步，不追 --strict：先兜住明显的类型不匹配与过期 ignore
+warn_unused_configs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+show_error_codes = true
+pretty = true
+
+[[tool.mypy.overrides]]
+# qrcode 既不自带类型标注，也没有进依赖的官方 stubs 包
+module = ["qrcode", "qrcode.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# 这两个 handler 的返回注解只写了单个返回值，实现里还会回「响应 + 状态码」的元组
+# （Flask 的合法写法），等源码统一注解后再收紧，这里先按模块放宽。
+module = ["app.bbs.handlers", "app.file.handlers"]
+disable_error_code = ["return-value", "attr-defined"]
+
+[[tool.mypy.overrides]]
+# SpooledTemporaryFile 不是 BinaryIO 的显式子类型，但运行期完全可用
+module = ["app.file.file_operations"]
+disable_error_code = ["arg-type"]

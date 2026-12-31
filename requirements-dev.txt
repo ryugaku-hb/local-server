@@ -3,8 +3,17 @@
 -r requirements.txt
 
 pytest==9.2.0
+pytest-cov==7.1.0
 ruff==0.17.6
+mypy==2.5.0
 iniconfig==2.3.1
 packaging==26.4
 pluggy==1.7.0
 Pygments==2.21.0
+
+# --- 传递依赖（上面几个拉下来的，锁住以免版本漂移）---
+# coverage 钉 7.16.0 而不是最新的 7.18：7.17 起要求 Python >= 3.11，
+# 而 CI 矩阵要跑到 3.10，7.16 是最后一个同时支持 3.10-3.15 的版本。
+# mypy 的其余依赖（typing_extensions / mypy_extensions / pathspec /
+# ast-serialize / librt）交给 pip 按当前解释器版本解析。
+coverage==7.16.0
