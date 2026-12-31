@@ -63,16 +63,19 @@ def _group_posts_by_day(posts: list) -> list[tuple[str, list]]:
     ]
 
 
-def _list_context(page: int = 1) -> dict:
-    """组装帖子区渲染需要的数据：列表、当前页、总页数、总数。
+def _list_context(page: int = 1, query: str = "") -> dict:
+    """组装帖子区渲染需要的数据：列表、当前页、总页数、总数与字段上限。
 
     整页渲染与局部刷新的片段共用这一份，避免两处各算一遍导致页码不一致。
+    字段上限一并带上，保证局部刷新换出来的编辑框也有限长。
     """
     repo = _get_post_repo()
-    total = repo.count_posts()
+    total = repo.count_posts(query)
     pages = max(1, math.ceil(total / PAGE_SIZE))
     page = min(max(page, 1), pages)
-    posts = repo.list_posts(limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
+    posts = repo.list_posts(
+        limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE, query=query
+    )
     return {
         "posts": posts,
         "post_groups": _group_posts_by_day(posts),
@@ -80,6 +83,10 @@ def _list_context(page: int = 1) -> dict:
         "page": page,
         "pages": pages,
         "total": total,
+        "query": query,
+        "max_title": MAX_TITLE_CHARS,
+        "max_content": MAX_CONTENT_CHARS,
+        "max_author": MAX_AUTHOR_CHARS,
     }
 
 
@@ -96,22 +103,18 @@ def index_page() -> str:
     """渲染 BBS 整页：当前页帖子、按天分组，以及前端 maxlength 用的字段上限。
 
     字段上限一并传给模板，保证前端限制与后端校验来自同一处常量。
+    ``?q=`` 是搜索关键词，只匹配标题、正文与署名。
 
     Returns:
         str: 渲染后的 HTML 页面。
     """
+    query = request.args.get("q", "").strip()
     try:
         # 页码要先按总页数夹取，所以先取总数，再取当页数据
         repo = _get_post_repo()
-        pages = max(1, math.ceil(repo.count_posts() / PAGE_SIZE))
-        context = _list_context(_current_page(pages))
-        return render_template(
-            "bbs/index.html",
-            max_title=MAX_TITLE_CHARS,
-            max_content=MAX_CONTENT_CHARS,
-            max_author=MAX_AUTHOR_CHARS,
-            **context,
-        )
+        pages = max(1, math.ceil(repo.count_posts(query) / PAGE_SIZE))
+        context = _list_context(_current_page(pages), query)
+        return render_template("bbs/index.html", **context)
     except Exception as e:
         # 数据库损坏或表结构异常时也别白屏：给提示并渲染空列表
         flash(f"加载帖子失败：{str(e)}", "danger")
@@ -123,6 +126,10 @@ def index_page() -> str:
             page=1,
             pages=1,
             total=0,
+            query=query,
+            max_title=MAX_TITLE_CHARS,
+            max_content=MAX_CONTENT_CHARS,
+            max_author=MAX_AUTHOR_CHARS,
         )
 
 
@@ -192,9 +199,11 @@ def new_post_handler() -> Union[str, BaseResponse]:
         return _post_failed("发布帖子失败：服务器内部错误", "danger")
 
 
-def _index_url(page: int) -> str:
-    """回列表的地址：第一页不带查询串，其余页带上，保持 URL 干净。"""
-    return url_for("bbs.index") if page <= 1 else url_for("bbs.index", page=page)
+def _index_url(page: int, query: str = "") -> str:
+    """回列表的地址：只有需要时才带查询串，保持 URL 干净。"""
+    if page <= 1 and not query:
+        return url_for("bbs.index")
+    return url_for("bbs.index", page=page, q=query)
 
 
 def _requested_page() -> int:
@@ -203,6 +212,38 @@ def _requested_page() -> int:
         return max(int(request.args.get("page", 1)), 1)
     except (TypeError, ValueError):
         return 1
+
+
+def _back_url() -> str:
+    """回到用户刚才所在的那一页，并保留搜索词。"""
+    return _index_url(_requested_page(), request.args.get("q", "").strip())
+
+
+def pin_post_handler(post_id: str) -> BaseResponse:
+    """把帖子置顶或取消置顶。
+
+    表单字段 ``pinned`` 为 "1" 表示置顶，其余值都按取消置顶处理。
+
+    Args:
+        post_id: 帖子唯一标识。
+
+    Returns:
+        BaseResponse: 带 flash 反馈的重定向响应。
+    """
+    pinned = request.form.get("pinned") == "1"
+
+    try:
+        _get_post_repo().set_pinned(post_id, pinned)
+    except ValueError as e:
+        flash(f"置顶操作失败：{e}", "danger")
+        return redirect(_back_url())
+    except Exception:
+        logger.exception("置顶帖子时发生未预期错误")
+        flash("置顶操作失败：服务器内部错误", "danger")
+        return redirect(_back_url())
+
+    flash("已置顶这条帖子。" if pinned else "已取消置顶。", "success")
+    return redirect(_back_url())
 
 
 def delete_post_handler(post_id: str) -> Union[str, BaseResponse]:
@@ -224,16 +265,17 @@ def delete_post_handler(post_id: str) -> Union[str, BaseResponse]:
     """
     fragment = _wants_fragment()
     page = _requested_page()
+    query = request.args.get("q", "").strip()
 
     try:
         _get_post_repo().delete_post(post_id)
 
         if fragment:
             # 页码在渲染时会被夹取：删掉某页最后一条不会停在空页
-            return render_template("bbs/_post_area.html", **_list_context(page))
+            return render_template("bbs/_post_area.html", **_list_context(page, query))
 
         flash("帖子删除成功！", "success")
-        return redirect(_index_url(page))
+        return redirect(_index_url(page, query))
 
     except ValueError as e:
         # 帖子不存在属于可预期的业务错误，直接提示用户
@@ -241,7 +283,7 @@ def delete_post_handler(post_id: str) -> Union[str, BaseResponse]:
         if fragment:
             return jsonify({"error": message}), 404
         flash(message, "danger")
-        return redirect(_index_url(page))
+        return redirect(_index_url(page, query))
     except Exception:
         # 其余异常属于程序问题，记日志后再给用户一个笼统提示
         logger.exception("删除帖子时发生未预期错误")
@@ -249,4 +291,4 @@ def delete_post_handler(post_id: str) -> Union[str, BaseResponse]:
         if fragment:
             return jsonify({"error": message}), 500
         flash(message, "danger")
-        return redirect(_index_url(page))
+        return redirect(_index_url(page, query))

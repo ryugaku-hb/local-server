@@ -37,14 +37,38 @@
                 {% endif %}
             </div>
 
-            {# 标题与删除按钮同一行；删除是次要操作，桌面端 hover 才显现 #}
+            {# 标题与置顶/删除按钮同一行；次要操作桌面端 hover 才显现 #}
+            {# 徽标与按钮都是 flex 子项，才能落在同一条中心线上 #}
             <div class="post-head">
+                {% if post.pinned %}<span class="post-pin-badge" title="这条帖子已置顶">置顶</span>{% endif %}
                 <h3 class="post-title">{{ post.title }}</h3>
-                {# page 让删除后停在原页；post-delete-form 是局部刷新的钩子 #}
-                <form action="{{ url_for('bbs.delete_post', post_id=post.id, page=page) }}" method="post"
-                    class="post-actions post-delete-form"
-                    onsubmit="return confirm('确定删除这条帖子？删除后无法恢复。');">
-                    <button type="submit" class="post-delete delete-icon"
+                {# page 与 q 带在地址里，操作完回到同一页、同一个搜索结果。
+                   表单本身不渲染（display:none），按钮用 form 属性关联：
+                   少一层盒子，图标才能和徽标、标题落在同一条中心线上 #}
+                <div class="post-actions">
+                    <form id="pin-{{ post.id }}" class="post-pin-form"
+                        action="{{ url_for('bbs.pin_post', post_id=post.id, page=page, q=query) }}"
+                        method="post">
+                        <input type="hidden" name="pinned" value="{{ 0 if post.pinned else 1 }}">
+                    </form>
+                    <button type="submit" form="pin-{{ post.id }}"
+                        class="post-pin{% if post.pinned %} is-active{% endif %}"
+                        aria-label="{{ '取消置顶' if post.pinned else '置顶帖子' }}：{{ post.title }}"
+                        title="{{ '取消置顶' if post.pinned else '置顶' }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3.8v6.4" />
+                            <path d="m8.6 10.2 3.4-2.6 3.4 2.6" />
+                            <path d="M12 10.2v10" />
+                        </svg>
+                    </button>
+                    <form id="delete-{{ post.id }}" class="post-delete-form"
+                        action="{{ url_for('bbs.delete_post', post_id=post.id, page=page, q=query) }}"
+                        method="post"
+                        onsubmit="return confirm('确定删除这条帖子？删除后无法恢复。');">
+                    </form>
+                    <button type="submit" form="delete-{{ post.id }}"
+                        class="post-delete delete-icon"
                         aria-label="删除帖子：{{ post.title }}" title="删除帖子">
                         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -54,11 +78,12 @@
                             <path d="M10.3 10.6v5.2M13.7 10.6v5.2" />
                         </svg>
                     </button>
-                </form>
+                </div>
             </div>
 
             {# 正文保留原始换行；超长的内容先折叠，由 JS 补「展开全文」 #}
             <div class="post-content">{{ post.content }}</div>
+
 
             {# 来源：发帖设备与本机访问，做成轻量标签 #}
             {% set local_ip = post.ip in ('127.0.0.1', '::1') %}

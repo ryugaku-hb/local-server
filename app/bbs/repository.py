@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS posts (
     ip         TEXT NOT NULL,
     author     TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    device     TEXT NOT NULL DEFAULT ''
+    device     TEXT NOT NULL DEFAULT '',
+    pinned     INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts (created_at DESC);
 """
@@ -79,10 +80,10 @@ class PostRepository:
             raise RuntimeError(f"无法创建数据目录：{e}")
 
     def _init_schema(self) -> None:
-        """建表建索引，幂等；旧库缺 device 列时补上。
+        """建表建索引，幂等；旧库缺 device / pinned 列时补上。
 
-        SQLite 的 ALTER TABLE 只能加列，正好够用：老数据补默认空串，
-        模板遇到空串就不显示设备信息。
+        SQLite 的 ALTER TABLE 只能加列，正好够用：老数据补默认空串或 0，
+        模板遇到空串就不显示设备信息，pinned 为 0 就是不置顶。
         """
         try:
             with self._connect() as conn:
@@ -93,6 +94,10 @@ class PostRepository:
                 if "device" not in columns:
                     conn.execute(
                         "ALTER TABLE posts ADD COLUMN device TEXT NOT NULL DEFAULT ''"
+                    )
+                if "pinned" not in columns:
+                    conn.execute(
+                        "ALTER TABLE posts ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0"
                     )
         except sqlite3.Error as e:
             raise RuntimeError(f"初始化帖子数据库失败：{e}")
@@ -149,8 +154,10 @@ class PostRepository:
 
     # --- 对外操作 -----------------------------------------------------------
 
-    def list_posts(self, limit: int | None = None, offset: int = 0) -> List[Post]:
-        """按发布时间倒序返回帖子，可限制条数与偏移。
+    def list_posts(
+        self, limit: int | None = None, offset: int = 0, query: str = ""
+    ) -> List[Post]:
+        """按「置顶优先、发布时间倒序」返回帖子，可限制条数与偏移。
 
         同一秒内发的帖子 created_at 相同，再按 rowid 倒序兜底，
         保证分页时顺序稳定、不会两页之间漏帖或重帖。
@@ -158,15 +165,26 @@ class PostRepository:
         Args:
             limit: 最多返回多少条；None 表示不限。
             offset: 跳过多少条，配合 limit 实现分页。
+            query: 搜索关键词，匹配标题、正文或作者；空串表示不筛选。
         """
-        sql = "SELECT * FROM posts ORDER BY created_at DESC, rowid DESC"
-        params: tuple = ()
+        params: list = []
+        where = ""
+        if query:
+            pattern = f"%{query}%"
+            where = " WHERE (title LIKE ? OR content LIKE ? OR author LIKE ?)"
+            params.extend([pattern, pattern, pattern])
+
+        sql = (
+            "SELECT * FROM posts"
+            + where
+            + " ORDER BY pinned DESC, created_at DESC, rowid DESC"
+        )
         if limit is not None:
             sql += " LIMIT ? OFFSET ?"
-            params = (limit, offset)
+            params.extend([limit, offset])
 
         with self._connect() as conn:
-            rows = conn.execute(sql, params).fetchall()
+            rows = conn.execute(sql, tuple(params)).fetchall()
 
         return [
             Post(
@@ -177,6 +195,7 @@ class PostRepository:
                 timestamp=r["created_at"],
                 post_id=r["id"],
                 device=r["device"],
+                pinned=bool(r["pinned"]),
             )
             for r in rows
         ]
@@ -185,10 +204,28 @@ class PostRepository:
         """返回全部帖子（兼容旧接口，列表页走 list_posts 分页）。"""
         return self.list_posts()
 
-    def count_posts(self) -> int:
-        """帖子总数，用于分页计算。"""
+    def count_posts(self, query: str = "") -> int:
+        """帖子总数，用于分页计算。
+
+        Args:
+            query: 搜索关键词，与 ``list_posts`` 的匹配规则保持一致。
+
+        Returns:
+            int: 符合条件的帖子数。
+        """
+        if query:
+            pattern = f"%{query}%"
+            sql = (
+                "SELECT COUNT(*) FROM posts"
+                " WHERE (title LIKE ? OR content LIKE ? OR author LIKE ?)"
+            )
+            params: tuple = (pattern, pattern, pattern)
+        else:
+            sql = "SELECT COUNT(*) FROM posts"
+            params = ()
+
         with self._connect() as conn:
-            return int(conn.execute("SELECT COUNT(*) FROM posts").fetchone()[0])
+            return int(conn.execute(sql, params).fetchone()[0])
 
     def add_post(self, post: Post) -> Post:
         """插入一条帖子（单行事务）。
@@ -231,4 +268,27 @@ class PostRepository:
             raise RuntimeError(f"删除帖子失败：{e}")
 
         if not deleted:
+            raise ValueError("帖子不存在或已被删除")
+
+    def set_pinned(self, post_id: str, pinned: bool) -> None:
+        """置顶或取消置顶一条帖子。
+
+        Args:
+            post_id: 帖子唯一标识。
+            pinned: True 置顶，False 取消置顶。
+
+        Raises:
+            ValueError: 找不到对应 ID 的帖子。
+        """
+        try:
+            with self._connect() as conn:
+                cursor = conn.execute(
+                    "UPDATE posts SET pinned = ? WHERE id = ?",
+                    (1 if pinned else 0, post_id),
+                )
+                updated = cursor.rowcount
+        except sqlite3.Error as e:
+            raise RuntimeError(f"置顶帖子失败：{e}")
+
+        if not updated:
             raise ValueError("帖子不存在或已被删除")

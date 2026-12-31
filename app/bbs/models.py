@@ -23,6 +23,7 @@ class Post:
         timestamp: str | None = None,
         post_id: str | None = None,
         device: str = "",
+        pinned: bool = False,
     ):
         """初始化一个帖子。
 
@@ -36,6 +37,7 @@ class Post:
                 保证跨重启稳定（删帖依赖它，不能靠列表位置）。
             device: 发帖时访问页面的设备描述，例如 "macOS · Chrome"。
                 旧帖没有这一项，留空时页面不显示。
+            pinned: 是否置顶；置顶的帖子排在列表最前面。
         """
         self.id = post_id or uuid4().hex
         self.title = title
@@ -43,6 +45,7 @@ class Post:
         self.ip = ip
         self.author = author
         self.device = device
+        self.pinned = pinned
         self.timestamp = timestamp or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     @property
@@ -65,6 +68,7 @@ class Post:
             "author": self.author,
             "timestamp": self.timestamp,
             "device": self.device,
+            "pinned": self.pinned,
         }
 
     @classmethod
@@ -72,7 +76,8 @@ class Post:
         """从 JSON 反序列化的字典恢复帖子。
 
         Args:
-            data: 含 title / content / ip / author 的字典，id 与 timestamp 可缺省。
+            data: 含 title / content / ip / author 的字典，id、timestamp、
+                device 与 pinned 可缺省。
         """
         return cls(
             title=data["title"],
@@ -82,4 +87,5 @@ class Post:
             timestamp=data.get("timestamp"),
             post_id=data.get("id"),
             device=data.get("device", ""),
+            pinned=bool(data.get("pinned", False)),
         )
