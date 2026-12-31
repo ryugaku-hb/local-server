@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="本地服务器：文件上传下载与留言板" />
     <meta name="keywords" content="本地文件服务器, 文件上传, 文件下载, BBS, 留言板" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml" />
 
     <title>
         {% block title %}
@@ -24,6 +26,9 @@
 
     {% block extra_css %}
     {% endblock extra_css %}
+
+    {# 主题脚本放在 head 里同步执行：先把 data-theme 写到 <html>，避免首屏闪白 #}
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 
 <body>
@@ -43,6 +48,21 @@
                 <li>
                     <a href="{{ url_for('bbs.index') }}"
                         {% if (request.endpoint or '').startswith('bbs.') %}aria-current="page"{% endif %}>留言板</a>
+                </li>
+                <li>
+                    {# 主题切换：图标由 CSS 依据 data-theme-mode 切换，文案由 theme.js 补 #}
+                    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换主题">
+                        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                            stroke-linejoin="round">
+                            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.8 6.8 0 0 0 9.8 9.8z" />
+                        </svg>
+                        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                            <circle cx="12" cy="12" r="4.2" />
+                            <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6" />
+                        </svg>
+                    </button>
                 </li>
             </ul>
         </div>

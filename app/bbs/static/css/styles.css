@@ -45,7 +45,7 @@
   align-items: center;
   gap: 0.55rem;
   margin: 0.1rem 0 1.15rem;
-  color: #6b7280;
+  color: var(--app-muted);
   font-size: 0.78rem;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .feed-day strong {
-  color: #4f46e5;
+  color: var(--pico-primary);
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -65,7 +65,7 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: #eff1f5;
+  background: var(--app-line-soft);
 }
 
 .post-item {
@@ -90,10 +90,10 @@
   place-items: center;
   width: 2rem;
   height: 2rem;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--pico-primary);
+  background: var(--app-chip);
   border-radius: 50%;
-  box-shadow: 0 0 0 4px #fff;
+  box-shadow: 0 0 0 4px var(--app-surface);
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -102,7 +102,7 @@
   flex: 1;
   width: 1px;
   margin-top: 0.35rem;
-  background: #e8ebf2;
+  background: var(--app-line-soft);
 }
 
 .tl-main {
@@ -121,34 +121,39 @@
   align-items: center;
   gap: 0.4rem;
   margin: 0 0 0.22rem;
-  color: #8a919f;
+  color: var(--app-muted);
   font-size: 0.78rem;
   line-height: 1.45;
 }
 
 .tl-author {
-  color: #374151;
+  color: var(--app-muted-strong);
   font-weight: 600;
 }
 
 .tl-dot {
   width: 2px;
   height: 2px;
-  background: #c7cbd4;
+  background: var(--app-icon-muted);
   border-radius: 50%;
 }
 
+/* 徽标、标题、操作按钮同处一条 flex 线：居中后三者的垂直中心一致。
+   右侧按钮用绝对定位钉在行中心，避免表单盒子带来的行盒偏移把它顶偏 */
 .post-head {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.2rem;
+  padding-right: 4.8rem;
+  margin-bottom: 0.4rem;
 }
 
 .post-title {
   flex: 1;
   min-width: 0;
-  margin: 0 0 0.4rem;
+  margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.45;
@@ -175,7 +180,7 @@
   padding: 0.15rem 0.5rem;
   font-size: 0.8rem;
   line-height: 1.5;
-  color: #6b7280;
+  color: var(--app-muted);
   background: none;
   border: 1px solid transparent;
   border-radius: 0.45rem;
@@ -184,7 +189,8 @@
 }
 
 .post-delete.delete-icon {
-  display: inline-grid;
+  flex: 0 0 auto;
+  display: grid;
   place-items: center;
   width: 2.2rem;
   height: 2.2rem;
@@ -199,9 +205,9 @@
 
 .post-delete:hover,
 .post-delete:focus {
-  color: #dc2626;
-  background-color: #fef2f2;
-  border-color: #fecaca;
+  color: var(--app-danger-strong);
+  background-color: var(--app-danger-soft);
+  border-color: var(--app-danger-line);
 }
 
 @media (hover: none) {
@@ -220,7 +226,7 @@
 
 .post-content {
   margin: 0;
-  color: #374151;
+  color: var(--app-muted-strong);
   font-size: 0.9rem;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -236,9 +242,9 @@
 
 .tl-tag {
   padding: 0.12rem 0.45rem;
-  color: #6b7280;
-  background: #f6f7fa;
-  border: 1px solid #eff1f5;
+  color: var(--app-muted);
+  background: var(--app-stripe);
+  border: 1px solid var(--app-line-soft);
   border-radius: 999px;
   font-size: 0.72rem;
 }
@@ -299,7 +305,7 @@
   gap: 0.5rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #eff1f5;
+  border-top: 1px solid var(--app-line-soft);
 }
 
 .pager-link {
@@ -308,19 +314,19 @@
   font-size: 0.8125rem;
   color: var(--pico-primary);
   text-decoration: none;
-  border: 1px solid #e6e8ee;
+  border: 1px solid var(--app-line);
   border-radius: 999px;
 }
 
 .pager-link:hover {
-  background-color: #f7f7ff;
-  border-color: #c7c2fb;
+  background-color: var(--app-chip);
+  border-color: var(--app-chip-line-strong);
 }
 
 /* 到头时保留位置但不可点，避免布局跳动 */
 .pager-link.is-disabled {
-  color: #b3b8c2;
-  border-color: #eff1f5;
+  color: var(--app-icon-muted);
+  border-color: var(--app-line-soft);
   pointer-events: none;
 }
 
@@ -332,5 +338,142 @@
 
   .compose-row input:last-child {
     flex: 1 1 auto;
+  }
+}
+
+/* ---------- 搜索 / 置顶 ---------- */
+
+/* 输入框与右侧图标按钮统一到 2.4rem：Pico 默认输入框比按钮高一截，
+   不压平就会出现「大输入框 + 小按钮 + 更小的清除文字」的参差感 */
+.bbs-search {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.9rem;
+}
+
+.bbs-search input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 2.4rem;
+  margin: 0;
+  padding-block: 0;
+  font-size: 0.88rem;
+}
+
+/* 搜索与清除共用一套方形按钮样式，清除只在使用 <a> 时多一个去下划线。
+   选择器带上父级，避免被框架里针对 button 的宽度规则盖掉 */
+.bbs-search .bbs-search-btn {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  margin: 0;
+  line-height: 0;
+  color: var(--app-muted);
+  background-color: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-radius: 0.55rem;
+  box-shadow: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bbs-search .bbs-search-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.bbs-search .bbs-search-btn:hover,
+.bbs-search .bbs-search-btn:focus-visible {
+  color: var(--pico-primary);
+  background-color: var(--app-chip);
+  border-color: var(--app-chip-line);
+}
+
+/* 操作区从「一个表单」变成「两个图标按钮」，这里补上横向排列。
+   绝对定位到标题行中心：不受行高、表单盒子影响，图钉与徽标必然同高 */
+.post-actions {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+/* 表单不渲染，只作为按钮的提交目标（按钮用 form 属性关联） */
+.post-pin-form,
+.post-delete-form {
+  display: none;
+}
+
+/* 选择器提到 .post-actions 之下：Pico 的 button[type=submit] 是 (0,1,1)，
+   只写 .post-pin 的 (0,1,0) 会被它的 width 规则盖掉，按钮被压成图标宽。
+   margin 必须显式清零，Pico 给 button 的 1rem 下边距会把小按钮顶偏半格 */
+.post-actions .post-pin {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+  color: var(--app-muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.post-actions .post-pin svg {
+  width: 15px;
+  height: 15px;
+}
+
+.post-actions .post-pin:hover,
+.post-actions .post-pin:focus {
+  color: var(--pico-primary);
+  background-color: var(--app-chip);
+  border-color: var(--app-chip-line);
+}
+
+/* 已置顶：图标常亮主色，一眼看出状态 */
+.post-actions .post-pin.is-active {
+  color: var(--pico-primary);
+  background-color: var(--app-chip);
+  border-color: var(--app-chip-line-strong);
+}
+
+/* 徽标是 .post-head 的独立 flex 子项，才会和右侧图钉落在同一条中心线上 */
+.post-pin-badge {
+  flex: 0 0 auto;
+  padding: 0.05rem 0.45rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--pico-primary);
+  background-color: var(--app-chip);
+  border: 1px solid var(--app-chip-line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px), (hover: none) {
+  .post-head {
+    min-height: 2.75rem;
+    padding-right: 6rem;
+  }
+
+  .post-actions .post-pin {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
